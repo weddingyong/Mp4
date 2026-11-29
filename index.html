@@ -89,6 +89,7 @@
       <p class="hint" id="exportGate">먼저 위에서 <b>샘플 영상</b>을 만들어 확인해 주세요.</p>
       <div class="progress" id="exportProgress" hidden><div class="bar"></div><span class="ptext"></span></div>
       <p class="ok" id="exportDone" hidden></p>
+      <a class="primary big dl" id="exportDownload" hidden>영상 저장하기 ⬇</a>
     </div>
   </section>
 
@@ -194,10 +195,16 @@
           <input type="range" id="textY" min="0.3" max="0.62" step="0.01" value="0.45">
         </label>
         <label><span>빛 번짐 <output id="glowOut"></output></span>
-          <input type="range" id="glow" min="0" max="2" step="0.1" value="1">
+          <input type="range" id="glow" min="0" max="2" step="0.1" value="0">
         </label>
         <label>배경
           <select id="background"></select>
+        </label>
+        <label>별 스타일
+          <select id="starStyle">
+            <option value="flat" selected>깔끔한 점 (LED 기본)</option>
+            <option value="glow">은은한 빛 번짐</option>
+          </select>
         </label>
         <label>별 개수
           <select id="density">
@@ -212,8 +219,8 @@
         </div>
       </div>
 
-      <label class="check"><input type="checkbox" id="sparkles" checked> 십자 모양 반짝이 별</label>
-      <label class="check"><input type="checkbox" id="shooting" checked> 가끔 지나가는 별똥별</label>
+      <label class="check"><input type="checkbox" id="sparkles" checked> ✦ 모양 반짝이 별</label>
+      <label class="check"><input type="checkbox" id="shooting"> 가끔 지나가는 별똥별</label>
       <label class="check"><input type="checkbox" id="intro" checked> 영상 시작 시 글씨가 서서히 나타나기</label>
 
       <button type="button" class="link" id="btnReset">설정 초기화</button>

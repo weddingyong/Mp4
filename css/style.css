@@ -138,3 +138,5 @@ video { width: 100%; border-radius: 10px; background: #000; aspect-ratio: 16 / 9
 @media (max-width: 480px) {
   .grid2 { grid-template-columns: 1fr; }
 }
+
+a.dl { display: inline-block; text-align: center; text-decoration: none; border-radius: 10px; align-self: flex-start; }

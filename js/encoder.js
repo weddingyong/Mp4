@@ -175,8 +175,12 @@
     const fastStart = { expectedVideoChunks: totalFrames + 10 };
     const muxProg = (p) => onProgress && onProgress(0.6 + p * 0.38, 'mux');
 
+    // 저장 위치 스트림을 먼저 열어 본다. 휴대폰 등에서 막히면 메모리 방식으로 전환.
+    let stream = null;
     if (fileHandle) {
-      const stream = await fileHandle.createWritable();
+      try { stream = await fileHandle.createWritable(); } catch (e) { stream = null; }
+    }
+    if (stream) {
       try {
         const target = new Mp4Muxer.FileSystemWritableFileStreamTarget(stream);
         await mux(target, fastStart, encoded, order, totalFrames, muxProg, isCancelled);

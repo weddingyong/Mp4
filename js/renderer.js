@@ -12,6 +12,7 @@
   const TAU = Math.PI * 2;
 
   const BACKGROUNDS = {
+    plain:  { label: '블랙 (단색)',    flat: '#000000' },
     navy:   { label: '미드나잇 네이비', center: '#141a36', mid: '#0a0d1f', edge: '#020309', haze: ['#5b4b9a', '#2c4a8a', '#7a4a8f'] },
     black:  { label: '딥 블랙',       center: '#0d0d14', mid: '#06060b', edge: '#000000', haze: ['#3a3a5a', '#2a2f48', '#47374f'] },
     purple: { label: '바이올렛 나이트', center: '#24163d', mid: '#120b24', edge: '#05030b', haze: ['#8a4fa8', '#5a3f9e', '#b0569a'] },
@@ -19,6 +20,7 @@
   };
 
   const DENSITY = { low: 260, mid: 460, high: 720 };
+  const DENSITY_FLAT = { low: 140, mid: 230, high: 360 };
 
   function mulberry32(a) {
     return function () {
@@ -97,6 +99,31 @@
     return c;
   }
 
+  // 번짐 없는 또렷한 점 (LED 스타일)
+  function makeDotSprite(tint) {
+    const s = 32, c = makeCanvas(s, s), g = c.getContext('2d');
+    g.fillStyle = tint;
+    g.beginPath();
+    g.arc(s / 2, s / 2, s / 2 - 1, 0, TAU);
+    g.fill();
+    return c;
+  }
+
+  // 번짐 없는 작은 ✦ 모양 별
+  function makeTwinkleSprite(tint) {
+    const s = 64, c = makeCanvas(s, s), g = c.getContext('2d');
+    const m = s / 2, r = s / 2 - 1, k = r * 0.16;
+    g.fillStyle = tint;
+    g.beginPath();
+    g.moveTo(m, m - r);
+    g.quadraticCurveTo(m + k, m - k, m + r, m);
+    g.quadraticCurveTo(m + k, m + k, m, m + r);
+    g.quadraticCurveTo(m - k, m + k, m - r, m);
+    g.quadraticCurveTo(m - k, m - k, m, m - r);
+    g.fill();
+    return c;
+  }
+
   class Scene {
     /**
      * @param {object} o 설정값
@@ -106,7 +133,8 @@
      */
     constructor(o) {
       this.o = o;
-      this.bg = BACKGROUNDS[o.background] || BACKGROUNDS.navy;
+      this.bg = BACKGROUNDS[o.background] || BACKGROUNDS.plain;
+      this.flat = o.starStyle !== 'glow';
       this._buildBackground();
       this._buildText();
       this._buildStars();
@@ -115,6 +143,12 @@
     _buildBackground() {
       const c = makeCanvas(W, H), g = c.getContext('2d');
       const bg = this.bg;
+      if (bg.flat) {
+        g.fillStyle = bg.flat;
+        g.fillRect(0, 0, W, H);
+        this.bgCanvas = c;
+        return;
+      }
       const grd = g.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.5, W * 0.72);
       grd.addColorStop(0, bg.center);
       grd.addColorStop(0.55, bg.mid);
@@ -250,19 +284,22 @@
     _buildStars() {
       const o = this.o;
       const rnd = mulberry32((o.seed || 1) * 104729 + 7);
-      const tints = ['#ffffff', '#ffffff', '#f3e8ff', '#ffe9f4', '#e3ecff', o.glowColor || '#ffffff'];
+      const flat = this.flat;
+      const tints = flat
+        ? ['#efe4ff', '#e4d4ff', '#f7f0ff', '#f3dcf6', '#ddd0ff']
+        : ['#ffffff', '#ffffff', '#f3e8ff', '#ffe9f4', '#e3ecff', o.glowColor || '#ffffff'];
       this.glowSprites = {};
       this.sparkleSprites = {};
-      for (const t of tints) {
+      for (const t of [...tints, '#ffffff']) {
         if (!this.glowSprites[t]) {
-          this.glowSprites[t] = makeGlowSprite(t);
-          this.sparkleSprites[t] = makeSparkleSprite(t);
+          this.glowSprites[t] = flat ? makeDotSprite(t) : makeGlowSprite(t);
+          this.sparkleSprites[t] = flat ? makeTwinkleSprite(t) : makeSparkleSprite(t);
         }
       }
       const pick = () => tints[Math.floor(rnd() * tints.length)];
       const harmonic = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1)); // LOOP 동안 몇 번 반짝일지 (정수)
 
-      const n = DENSITY[o.density] || DENSITY.mid;
+      const n = (flat ? DENSITY_FLAT : DENSITY)[o.density] || (flat ? DENSITY_FLAT.mid : DENSITY.mid);
       this.dust = [];
       for (let i = 0; i < n; i++) {
         const x = rnd() * W, y = rnd() * H;
@@ -270,9 +307,9 @@
         const big = rnd() < 0.12;
         this.dust.push({
           x, y,
-          size: big ? 8 + rnd() * 7 : 4 + rnd() * 4.5,
-          base: 0.45 + rnd() * 0.55,
-          amp: 0.45 + rnd() * 0.55,
+          size: flat ? (big ? 7 + rnd() * 2.5 : 3.5 + rnd() * 2.5) : (big ? 8 + rnd() * 7 : 4 + rnd() * 4.5),
+          base: flat ? 0.7 + rnd() * 0.3 : 0.45 + rnd() * 0.55,
+          amp: flat ? (rnd() < 0.35 ? 0.15 : 0.6 + rnd() * 0.4) : 0.45 + rnd() * 0.55,
           k: harmonic(1, 12),
           ph: rnd() * TAU,
           tint: pick(),
@@ -281,18 +318,18 @@
 
       this.sparkles = [];
       if (o.sparkles !== false) {
-        const m = Math.round(n / 11);
+        const m = Math.round(n / (flat ? 4 : 11));
         let tries = 0;
         while (this.sparkles.length < m && tries < m * 20) {
           tries++;
           const x = 40 + rnd() * (W - 80), y = 40 + rnd() * (H - 80);
-          if (this._inText(x, y, 30)) continue;
+          if (this._inText(x, y, flat ? 10 : 30)) continue;
           this.sparkles.push({
             x, y,
-            size: 26 + rnd() * 34,
+            size: flat ? 13 + rnd() * 10 : 26 + rnd() * 34,
             k: harmonic(1, 6),
             ph: rnd() * TAU,
-            sharp: 3 + rnd() * 4,
+            sharp: flat ? 1 + rnd() * 1.5 : 3 + rnd() * 4,
             tint: pick(),
           });
         }
@@ -329,14 +366,15 @@
       g.globalAlpha = 1;
       g.drawImage(this.bgCanvas, 0, 0);
 
-      g.globalCompositeOperation = 'lighter';
+      g.globalCompositeOperation = this.flat ? 'source-over' : 'lighter';
+      const pulse = this.flat ? 0.12 : 0.3;
       const w = TAU / LOOP;
       for (const s of this.dust) {
         const tw = 0.5 + 0.5 * Math.sin(w * s.k * lt + s.ph);
         const a = s.base * (1 - s.amp + s.amp * tw) * starFade;
         if (a < 0.02) continue;
         g.globalAlpha = a;
-        const sz = s.size * (0.85 + 0.3 * tw);
+        const sz = s.size * (1 - pulse / 2 + pulse * tw);
         g.drawImage(this.glowSprites[s.tint], s.x - sz / 2, s.y - sz / 2, sz, sz);
       }
       for (const s of this.sparkles) {
@@ -344,7 +382,7 @@
         const a = Math.pow(v, s.sharp) * starFade;
         if (a < 0.02) continue;
         g.globalAlpha = a;
-        const sz = s.size * (0.55 + 0.6 * v);
+        const sz = this.flat ? s.size * (0.75 + 0.25 * v) : s.size * (0.55 + 0.6 * v);
         g.drawImage(this.sparkleSprites[s.tint], s.x - sz / 2, s.y - sz / 2, sz, sz);
       }
       for (const m of this.shooting) {

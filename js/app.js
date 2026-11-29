@@ -4,10 +4,10 @@
   const { Scene, loadFonts, LOOP, BACKGROUNDS } = window.StarScene;
   const Enc = window.StarEncoder;
   const $ = (id) => document.getElementById(id);
-  const STORE_KEY = 'starWeddingScreen.v1';
+  const STORE_KEY = 'starWeddingScreen.v2';
 
   const COLORS = [
-    { id: 'lavender', label: '라벤더 핑크', text: '#f7e2f6', glow: '#e3a6ea' },
+    { id: 'lavender', label: '라벤더 핑크', text: '#f3d5f5', glow: '#e3a6ea' },
     { id: 'gold',     label: '샴페인 골드', text: '#f6e6bd', glow: '#d9ab52' },
     { id: 'white',    label: '화이트',      text: '#ffffff', glow: '#a9c4ff' },
     { id: 'rose',     label: '로즈 블러쉬', text: '#ffdbe3', glow: '#ff8fab' },
@@ -29,10 +29,10 @@
   const DEFAULTS = {
     groom: '', bride: '', autoCap: true, date: '', dateFormat: 'us',
     topText: 'The Wedding of', connector: 'and', extraText: '',
-    color: 'lavender', customColor: '#f7e2f6',
-    scriptFont: 'Great Vibes', nameFont: 'Cormorant Garamond', dateFont: 'Bellefair',
-    textScale: 1, textY: 0.45, glow: 1, background: 'navy', density: 'mid',
-    sparkles: true, shooting: true, intro: true, seed: 1,
+    color: 'lavender', customColor: '#f3d5f5',
+    scriptFont: 'Great Vibes', nameFont: 'Bellefair', dateFont: '',
+    textScale: 1, textY: 0.45, glow: 0, background: 'plain', density: 'mid', starStyle: 'flat',
+    sparkles: true, shooting: false, intro: true, seed: 1,
     duration: '10', customDur: 10, quality: '8000000',
   };
 
@@ -43,6 +43,7 @@
   let busy = false;
   let cancelFlag = false;
   let sampleUrl = null;
+  let exportUrl = null;
   let sampleBps = null; // 샘플로 잰 실제 초당 용량(바이트)
   let previewStart = performance.now();
 
@@ -104,7 +105,7 @@
 
   // ---------- 상태 <-> 폼 ----------
   const FIELDS = ['groom', 'bride', 'date', 'dateFormat', 'topText', 'connector', 'extraText', 'scriptFont', 'nameFont', 'dateFont',
-    'textScale', 'textY', 'glow', 'background', 'density', 'duration', 'customDur', 'quality'];
+    'textScale', 'textY', 'glow', 'background', 'density', 'starStyle', 'duration', 'customDur', 'quality'];
   const CHECKS = ['autoCap', 'sparkles', 'shooting', 'intro'];
 
   function writeForm() {
@@ -181,6 +182,7 @@
       textY: state.textY,
       background: state.background,
       density: state.density,
+      starStyle: state.starStyle,
       sparkles: state.sparkles,
       shooting: state.shooting,
       seed: state.seed,
@@ -350,7 +352,9 @@
 
     // 저장 위치 선택 창은 클릭 직후에 열어야 한다 (브라우저 보안 정책)
     let handle = null;
-    if (window.showSaveFilePicker) {
+    const isMobile = (navigator.userAgentData && navigator.userAgentData.mobile)
+      || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    if (window.showSaveFilePicker && !isMobile) {
       try {
         handle = await window.showSaveFilePicker({
           suggestedName: name,
@@ -366,6 +370,7 @@
     cancelFlag = false;
     $('btnExportCancel').hidden = false;
     $('exportDone').hidden = true;
+    $('exportDownload').hidden = true;
     const box = $('exportProgress');
     setProgress(box, 0, '준비 중…');
     const t0 = performance.now();
@@ -381,18 +386,28 @@
           setProgress(box, p, `${labels[phase] || ''}… ${Math.round(p * 100)}%${isFinite(eta) && phase !== 'done' ? ` · 약 ${fmtSec(eta)} 남음` : ''}`);
         },
       });
+      let savedUrl = null;
       if (blob) {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = name;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        savedUrl = URL.createObjectURL(blob);
+        if (exportUrl) URL.revokeObjectURL(exportUrl);
+        exportUrl = savedUrl;
+        try {
+          const a = document.createElement('a');
+          a.href = savedUrl; a.download = name;
+          document.body.appendChild(a); a.click(); a.remove();
+        } catch (e) { /* 아래 저장 버튼으로 */ }
       }
       const took = (performance.now() - t0) / 1000;
       setProgress(box, 1, '완료!');
       const done = $('exportDone');
-      done.textContent = `✓ ${name} 저장 완료 (${fmtSec(took)} 소요)${blob ? ' · 다운로드 폴더를 확인하세요.' : ''}`;
+      done.textContent = `✓ ${name} 완성 (${fmtSec(took)} 소요)${blob ? ' · 다운로드 폴더를 확인하세요. 저장이 안 됐다면 아래 버튼을 눌러주세요.' : ''}`;
       done.hidden = false;
+      const dl = $('exportDownload');
+      if (savedUrl) {
+        dl.href = savedUrl; dl.download = name; dl.hidden = false;
+      } else {
+        dl.hidden = true;
+      }
     } catch (e) {
       if (e instanceof Enc.CancelledError) {
         setProgress(box, 0, '취소됨');
