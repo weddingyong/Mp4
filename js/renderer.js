@@ -276,6 +276,22 @@
       this.textBox = { x0: W * 0.1, x1: W * 0.9, y0: minY, y1: maxY };
     }
 
+    // 글자 획 근처(pad px)에 별이 겹치는지 검사
+    _onGlyph(x, y, pad) {
+      if (!this._textAlpha) {
+        this._textAlpha = this.textCanvas.getContext('2d').getImageData(0, 0, W, H).data;
+      }
+      const a = this._textAlpha;
+      for (let dy = -pad; dy <= pad; dy += 3) {
+        for (let dx = -pad; dx <= pad; dx += 3) {
+          const px = Math.round(x + dx), py = Math.round(y + dy);
+          if (px < 0 || py < 0 || px >= W || py >= H) continue;
+          if (a[(py * W + px) * 4 + 3] > 10) return true;
+        }
+      }
+      return false;
+    }
+
     _inText(x, y, pad) {
       const b = this.textBox;
       return x > b.x0 - pad && x < b.x1 + pad && y > b.y0 - pad && y < b.y1 + pad;
@@ -309,7 +325,7 @@
       this.dust = [];
       for (let i = 0; i < n; i++) {
         const x = rnd() * W, y = rnd() * H;
-        if (this._inText(x, y, 0) && rnd() < 0.6) continue; // 글자 위에는 별을 줄인다
+        if (this._inText(x, y, 0) && (rnd() < 0.6 || this._onGlyph(x, y, 12))) continue; // 글자 위에는 별을 줄인다
         const big = rnd() < 0.12;
         this.dust.push({
           x, y,
@@ -329,7 +345,7 @@
         while (this.sparkles.length < m && tries < m * 20) {
           tries++;
           const x = 40 + rnd() * (W - 80), y = 40 + rnd() * (H - 80);
-          if (this._inText(x, y, flat ? 10 : 30)) continue;
+          if (this._inText(x, y, flat ? 10 : 30) && (!flat || this._onGlyph(x, y, 24))) continue;
           this.sparkles.push({
             x, y,
             size: flat ? 14 + rnd() * 8 : 26 + rnd() * 34,
