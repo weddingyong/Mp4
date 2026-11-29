@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>별빛 웨딩 스크린</title>
+<meta name="description" content="신랑·신부 이름과 날짜만 입력하면 LED 스크린용 별빛 반짝이 웨딩 영상(1920×1080 MP4)을 만들어 줍니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Great+Vibes&family=Italianno&family=Parisienne&family=Pinyon+Script&family=Bellefair&family=Gilda+Display&family=Bodoni+Moda:wght@400;500;600&family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600&family=EB+Garamond:wght@400;500;600&family=Marcellus&family=Playfair+Display:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">✦</span>
+    <div>
+      <h1>별빛 웨딩 스크린</h1>
+      <p>이름과 날짜만 넣으면 LED 스크린용 별빛 영상(1920×1080 MP4)이 만들어져요.</p>
+    </div>
+  </div>
+</header>
+
+<div id="unsupported" class="banner" hidden>
+  이 브라우저는 MP4 영상 만들기를 지원하지 않아요. <b>PC용 크롬(Chrome) 또는 엣지(Edge)</b> 최신 버전으로 접속해 주세요.
+  미리보기는 그대로 사용할 수 있어요.
+</div>
+
+<main class="layout">
+  <section class="preview-col">
+    <div class="preview-wrap">
+      <canvas id="preview" width="1920" height="1080" aria-label="영상 미리보기"></canvas>
+    </div>
+    <div class="preview-bar">
+      <span class="muted">실시간 미리보기 · 실제 영상과 같은 방식으로 그려져요</span>
+      <div class="btns">
+        <button type="button" class="ghost" id="btnReplay">처음부터 재생</button>
+        <button type="button" class="ghost" id="btnFullscreen">전체화면</button>
+      </div>
+    </div>
+
+    <div class="card step" id="stepSample">
+      <div class="step-head"><span class="num">3</span><h2>샘플 확인하기</h2></div>
+      <p class="muted">처음 15초를 실제 MP4로 만들어 봐요. 글씨가 잘리거나 깨지지 않는지 확인한 다음 최종 추출로 넘어가세요.</p>
+      <div class="row">
+        <button type="button" class="primary" id="btnSample">샘플 영상 만들기 (15초)</button>
+        <button type="button" class="ghost" id="btnSampleCancel" hidden>취소</button>
+      </div>
+      <div class="progress" id="sampleProgress" hidden><div class="bar"></div><span class="ptext"></span></div>
+      <div id="sampleBox" hidden>
+        <video id="sampleVideo" controls loop playsinline muted></video>
+        <div class="row between">
+          <span class="ok">✓ 샘플이 준비됐어요. 확인했다면 아래에서 최종 영상을 추출하세요.</span>
+          <a id="sampleDownload" class="link" download="sample.mp4">샘플 저장</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card step" id="stepExport">
+      <div class="step-head"><span class="num">4</span><h2>최종 MP4 추출</h2></div>
+      <div class="grid2">
+        <label>영상 길이
+          <select id="duration">
+            <option value="1">1분</option>
+            <option value="3">3분</option>
+            <option value="5">5분</option>
+            <option value="7">7분</option>
+            <option value="10" selected>10분</option>
+            <option value="15">15분</option>
+            <option value="custom">직접 입력</option>
+          </select>
+        </label>
+        <label id="customDurWrap" hidden>길이(분)
+          <input type="number" id="customDur" min="1" max="60" step="1" value="10">
+        </label>
+        <label>화질
+          <select id="quality">
+            <option value="12000000">최고화질 (12Mbps)</option>
+            <option value="8000000" selected>표준 (8Mbps) · 권장</option>
+            <option value="5000000">가볍게 (5Mbps)</option>
+          </select>
+        </label>
+      </div>
+      <p class="muted small" id="exportInfo"></p>
+      <div class="row">
+        <button type="button" class="primary big" id="btnExport" disabled>최종 MP4 추출</button>
+        <button type="button" class="ghost" id="btnExportCancel" hidden>취소</button>
+      </div>
+      <p class="hint" id="exportGate">먼저 위에서 <b>샘플 영상</b>을 만들어 확인해 주세요.</p>
+      <div class="progress" id="exportProgress" hidden><div class="bar"></div><span class="ptext"></span></div>
+      <p class="ok" id="exportDone" hidden></p>
+    </div>
+  </section>
+
+  <section class="form-col">
+    <div class="card step">
+      <div class="step-head"><span class="num">1</span><h2>기본 정보</h2></div>
+      <label>신랑 이름 (영문)
+        <input type="text" id="groom" placeholder="Lee Cheongyeob" autocomplete="off" spellcheck="false">
+      </label>
+      <label>신부 이름 (영문)
+        <input type="text" id="bride" placeholder="Choi Jimin" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="warn" id="nameWarn" hidden>영문 필기체·세리프 폰트에는 한글이 없어서 모양이 어색할 수 있어요. 영문으로 입력해 주세요.</p>
+      <label class="check"><input type="checkbox" id="autoCap" checked> 이름 첫 글자 자동 대문자</label>
+      <div class="grid2">
+        <label>예식 날짜
+          <input type="date" id="date">
+        </label>
+        <label>날짜 표기
+          <select id="dateFormat"></select>
+        </label>
+      </div>
+    </div>
+
+    <div class="card step">
+      <div class="step-head"><span class="num">2</span><h2>꾸미기</h2></div>
+
+      <div class="grid2">
+        <label>윗줄 문구
+          <input type="text" id="topText" value="The Wedding of" list="topTextList" spellcheck="false">
+          <datalist id="topTextList">
+            <option value="The Wedding of">
+            <option value="Our Wedding Day">
+            <option value="Happily Ever After">
+            <option value="Welcome to the Wedding of">
+            <option value="Together Forever">
+          </datalist>
+        </label>
+        <label>이름 사이 연결어
+          <select id="connector">
+            <option value="and" selected>and</option>
+            <option value="&amp;">&amp;</option>
+            <option value="with">with</option>
+            <option value="">(없음)</option>
+          </select>
+        </label>
+      </div>
+      <label><span>아랫줄 추가 문구 <span class="muted">(선택 · 예: 시간, 장소)</span></span>
+        <input type="text" id="extraText" placeholder="예) 2:00 PM · Grand Ballroom" spellcheck="false">
+      </label>
+
+      <div class="field">
+        <span class="field-label">글씨 색</span>
+        <div class="swatches" id="swatches"></div>
+      </div>
+
+      <div class="grid2">
+        <label>필기체 폰트
+          <select id="scriptFont">
+            <option>Great Vibes</option>
+            <option>Pinyon Script</option>
+            <option>Parisienne</option>
+            <option>Alex Brush</option>
+            <option>Allura</option>
+            <option>Italianno</option>
+          </select>
+        </label>
+        <label>이름 폰트
+          <select id="nameFont">
+            <option>Cormorant Garamond</option>
+            <option>Bellefair</option>
+            <option>Gilda Display</option>
+            <option>Playfair Display</option>
+            <option>Bodoni Moda</option>
+            <option>EB Garamond</option>
+            <option>Cinzel</option>
+            <option>Marcellus</option>
+            <option>Great Vibes</option>
+            <option>Pinyon Script</option>
+          </select>
+        </label>
+        <label>날짜·추가 문구 폰트
+          <select id="dateFont">
+            <option value="">이름과 같게</option>
+            <option>Cormorant Garamond</option>
+            <option>Bellefair</option>
+            <option>Gilda Display</option>
+            <option>Playfair Display</option>
+            <option>Bodoni Moda</option>
+            <option>EB Garamond</option>
+            <option>Cinzel</option>
+            <option>Marcellus</option>
+          </select>
+        </label>
+        <p class="muted small" style="grid-column:1/-1;margin-top:-4px">※ Cormorant·EB Garamond는 숫자가 들쭉날쭉한 클래식 숫자예요. 날짜에는 Bellefair·Gilda Display를 추천해요.</p>
+      </div>
+
+      <div class="grid2">
+        <label><span>글자 크기 <output id="textScaleOut"></output></span>
+          <input type="range" id="textScale" min="0.7" max="1.35" step="0.05" value="1">
+        </label>
+        <label><span>세로 위치 <output id="textYOut"></output></span>
+          <input type="range" id="textY" min="0.3" max="0.62" step="0.01" value="0.45">
+        </label>
+        <label><span>빛 번짐 <output id="glowOut"></output></span>
+          <input type="range" id="glow" min="0" max="2" step="0.1" value="1">
+        </label>
+        <label>배경
+          <select id="background"></select>
+        </label>
+        <label>별 개수
+          <select id="density">
+            <option value="low">적게</option>
+            <option value="mid" selected>보통</option>
+            <option value="high">많이</option>
+          </select>
+        </label>
+        <div class="field">
+          <span class="field-label">별 배치</span>
+          <button type="button" class="ghost" id="btnReseed">다시 섞기 ↻</button>
+        </div>
+      </div>
+
+      <label class="check"><input type="checkbox" id="sparkles" checked> 십자 모양 반짝이 별</label>
+      <label class="check"><input type="checkbox" id="shooting" checked> 가끔 지나가는 별똥별</label>
+      <label class="check"><input type="checkbox" id="intro" checked> 영상 시작 시 글씨가 서서히 나타나기</label>
+
+      <button type="button" class="link" id="btnReset">설정 초기화</button>
+    </div>
+
+    <details class="card help">
+      <summary>사용 팁</summary>
+      <ul>
+        <li>이 사이트는 영상을 <b>내 컴퓨터 안에서</b> 만들어요. 입력한 이름은 어디에도 전송되지 않아요.</li>
+        <li>최종 추출을 누르면 저장 위치를 먼저 물어봐요. 10분 영상도 보통 1~3분이면 완성돼요.</li>
+        <li>영상은 30초 주기로 별이 자연스럽게 반짝여서, 반복 재생해도 끊김이 없어요.</li>
+        <li>현장 PC에서 급할 땐 <b>전체화면</b> 버튼으로 이 미리보기를 그대로 띄워도 돼요.</li>
+        <li>최근 입력한 설정은 이 브라우저에 기억돼요.</li>
+      </ul>
+    </details>
+  </section>
+</main>
+
+<footer class="foot">1920×1080 · 30fps · H.264 MP4</footer>
+
+<script src="vendor/mp4-muxer.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/encoder.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

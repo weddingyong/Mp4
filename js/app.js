@@ -1,0 +1,455 @@
+(function () {
+  'use strict';
+
+  const { Scene, loadFonts, LOOP, BACKGROUNDS } = window.StarScene;
+  const Enc = window.StarEncoder;
+  const $ = (id) => document.getElementById(id);
+  const STORE_KEY = 'starWeddingScreen.v1';
+
+  const COLORS = [
+    { id: 'lavender', label: '라벤더 핑크', text: '#f7e2f6', glow: '#e3a6ea' },
+    { id: 'gold',     label: '샴페인 골드', text: '#f6e6bd', glow: '#d9ab52' },
+    { id: 'white',    label: '화이트',      text: '#ffffff', glow: '#a9c4ff' },
+    { id: 'rose',     label: '로즈 블러쉬', text: '#ffdbe3', glow: '#ff8fab' },
+    { id: 'ice',      label: '아이스 블루', text: '#e4f0ff', glow: '#7fb0ff' },
+  ];
+
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const DATE_FORMATS = [
+    { id: 'us',      f: (d) => `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}` },
+    { id: 'usDay',   f: (d) => `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}` },
+    { id: 'usUpper', f: (d) => `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`.toUpperCase() },
+    { id: 'uk',      f: (d) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` },
+    { id: 'dot',     f: (d) => `${d.getFullYear()}. ${pad(d.getMonth() + 1)}. ${pad(d.getDate())}` },
+    { id: 'dotDay',  f: (d) => `${d.getFullYear()}. ${pad(d.getMonth() + 1)}. ${pad(d.getDate())} ${DAYS[d.getDay()].slice(0, 3).toUpperCase()}` },
+  ];
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  const DEFAULTS = {
+    groom: '', bride: '', autoCap: true, date: '', dateFormat: 'us',
+    topText: 'The Wedding of', connector: 'and', extraText: '',
+    color: 'lavender', customColor: '#f7e2f6',
+    scriptFont: 'Great Vibes', nameFont: 'Cormorant Garamond', dateFont: 'Bellefair',
+    textScale: 1, textY: 0.45, glow: 1, background: 'navy', density: 'mid',
+    sparkles: true, shooting: true, intro: true, seed: 1,
+    duration: '10', customDur: 10, quality: '8000000',
+  };
+
+  let state = { ...DEFAULTS };
+  let scene = null;
+  let sceneKey = '';
+  let sampleKey = null;
+  let busy = false;
+  let cancelFlag = false;
+  let sampleUrl = null;
+  let sampleBps = null; // 샘플로 잰 실제 초당 용량(바이트)
+  let previewStart = performance.now();
+
+  // ---------- 초기 UI 구성 ----------
+  function todayISO() {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function buildStaticOptions() {
+    const bg = $('background');
+    for (const [id, b] of Object.entries(BACKGROUNDS)) {
+      const o = document.createElement('option');
+      o.value = id; o.textContent = b.label;
+      bg.appendChild(o);
+    }
+    const sw = $('swatches');
+    for (const c of COLORS) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'swatch'; b.dataset.color = c.id;
+      b.innerHTML = `<i style="background:${c.text};box-shadow:0 0 8px ${c.glow}"></i>${c.label}`;
+      b.addEventListener('click', () => { state.color = c.id; syncSwatches(); onChange(); });
+      sw.appendChild(b);
+    }
+    const custom = document.createElement('label');
+    custom.className = 'swatch'; custom.dataset.color = 'custom';
+    custom.innerHTML = '<input type="color" id="customColor" aria-label="직접 고르기"> 직접';
+    sw.appendChild(custom);
+    custom.querySelector('input').addEventListener('input', (e) => {
+      state.customColor = e.target.value; state.color = 'custom'; syncSwatches(); onChange();
+    });
+  }
+
+  function syncSwatches() {
+    document.querySelectorAll('.swatch').forEach((el) => {
+      el.setAttribute('aria-pressed', String(el.dataset.color === state.color));
+    });
+  }
+
+  function refreshDateFormats() {
+    const sel = $('dateFormat');
+    const d = parseDate($('date').value) || new Date();
+    const cur = sel.value || state.dateFormat;
+    sel.innerHTML = '';
+    for (const fm of DATE_FORMATS) {
+      const o = document.createElement('option');
+      o.value = fm.id; o.textContent = fm.f(d);
+      sel.appendChild(o);
+    }
+    sel.value = cur;
+  }
+
+  function parseDate(v) {
+    if (!v) return null;
+    const [y, m, d] = v.split('-').map(Number);
+    if (!y || !m || !d) return null;
+    return new Date(y, m - 1, d);
+  }
+
+  // ---------- 상태 <-> 폼 ----------
+  const FIELDS = ['groom', 'bride', 'date', 'dateFormat', 'topText', 'connector', 'extraText', 'scriptFont', 'nameFont', 'dateFont',
+    'textScale', 'textY', 'glow', 'background', 'density', 'duration', 'customDur', 'quality'];
+  const CHECKS = ['autoCap', 'sparkles', 'shooting', 'intro'];
+
+  function writeForm() {
+    for (const f of FIELDS) $(f).value = state[f];
+    for (const c of CHECKS) $(c).checked = !!state[c];
+    $('customColor').value = state.customColor;
+    refreshDateFormats();
+    $('dateFormat').value = state.dateFormat;
+    syncSwatches();
+    updateOutputs();
+  }
+
+  function readForm() {
+    for (const f of FIELDS) state[f] = $(f).value;
+    for (const c of CHECKS) state[c] = $(c).checked;
+    state.textScale = Number(state.textScale);
+    state.textY = Number(state.textY);
+    state.glow = Number(state.glow);
+  }
+
+  function updateOutputs() {
+    $('textScaleOut').textContent = `${Math.round(Number($('textScale').value) * 100)}%`;
+    $('textYOut').textContent = `${Math.round(Number($('textY').value) * 100)}%`;
+    $('glowOut').textContent = `${Math.round(Number($('glow').value) * 100)}%`;
+    $('customDurWrap').hidden = $('duration').value !== 'custom';
+    const mins = getMinutes();
+    let sizeText = '샘플을 만들면 예상 용량을 알려드려요';
+    if (sampleBps) {
+      const mb = Math.max(1, Math.round((sampleBps * mins * 60) / 1e6));
+      sizeText = `예상 용량 약 ${mb >= 1000 ? (mb / 1000).toFixed(1) + 'GB' : mb + 'MB'} 이하`;
+    }
+    $('exportInfo').textContent = `1920×1080 · 30fps · ${mins}분 · ${sizeText}`;
+  }
+
+  function getMinutes() {
+    if ($('duration').value === 'custom') {
+      return Math.min(60, Math.max(1, Math.round(Number($('customDur').value) || 1)));
+    }
+    return Number($('duration').value);
+  }
+
+  // 500 굵기가 없는 폰트는 400 으로
+  function weightOf(f) {
+    return ['Great Vibes', 'Pinyon Script', 'Marcellus', 'Bellefair', 'Gilda Display'].includes(f) ? 400 : 500;
+  }
+
+  function capWords(s) {
+    return s.replace(/\S+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1));
+  }
+
+  function sceneOptions() {
+    const color = state.color === 'custom'
+      ? { text: state.customColor, glow: state.customColor }
+      : COLORS.find((c) => c.id === state.color) || COLORS[0];
+    const fix = (s) => (state.autoCap ? capWords(s.trim()) : s.trim());
+    const d = parseDate(state.date);
+    const fmt = DATE_FORMATS.find((f) => f.id === state.dateFormat) || DATE_FORMATS[0];
+    return {
+      groom: fix(state.groom) || 'Groom',
+      bride: fix(state.bride) || 'Bride',
+      topText: state.topText.trim(),
+      connector: state.connector,
+      dateText: d ? fmt.f(d) : '',
+      extraText: state.extraText.trim(),
+      scriptFont: state.scriptFont,
+      nameFont: state.nameFont,
+      nameWeight: weightOf(state.nameFont),
+      dateFont: state.dateFont || state.nameFont,
+      dateWeight: weightOf(state.dateFont || state.nameFont),
+      textColor: color.text,
+      glowColor: color.glow,
+      glow: state.glow,
+      textScale: state.textScale,
+      textY: state.textY,
+      background: state.background,
+      density: state.density,
+      sparkles: state.sparkles,
+      shooting: state.shooting,
+      seed: state.seed,
+    };
+  }
+
+  function contentKey() {
+    const o = sceneOptions();
+    return JSON.stringify({ ...o, intro: state.intro });
+  }
+
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* 저장 불가 환경 */ }
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) state = { ...DEFAULTS, ...JSON.parse(raw) };
+    } catch (e) { /* noop */ }
+    if (!state.date) state.date = todayISO();
+  }
+
+  // ---------- 장면 빌드 & 미리보기 ----------
+  let rebuildTimer = null;
+  let buildSeq = 0;
+  async function rebuildScene() {
+    const o = sceneOptions();
+    const key = JSON.stringify(o);
+    if (key === sceneKey && scene) return scene;
+    const my = ++buildSeq;
+    await loadFonts(o);
+    if (my !== buildSeq) return scene;
+    scene = new Scene(o);
+    sceneKey = key;
+    return scene;
+  }
+
+  function onChange() {
+    readForm();
+    updateOutputs();
+    const nonLatin = /[^\u0000-ɏ -⁯\s]/.test(state.groom + state.bride);
+    $('nameWarn').hidden = !nonLatin;
+    save();
+    updateGate();
+    clearTimeout(rebuildTimer);
+    rebuildTimer = setTimeout(rebuildScene, 120);
+  }
+
+  function updateGate() {
+    const ready = sampleKey !== null && sampleKey === contentKey();
+    const namesOk = state.groom.trim() && state.bride.trim();
+    $('btnExport').disabled = busy || !ready || !Enc.isSupported();
+    $('btnSample').disabled = busy || !Enc.isSupported();
+    const gate = $('exportGate');
+    if (!namesOk) {
+      gate.innerHTML = '신랑·신부 이름을 입력한 뒤 <b>샘플 영상</b>을 먼저 확인해 주세요.';
+    } else if (sampleKey === null) {
+      gate.innerHTML = '먼저 위에서 <b>샘플 영상</b>을 만들어 확인해 주세요.';
+    } else if (!ready) {
+      gate.innerHTML = '설정이 바뀌었어요. <b>샘플 영상</b>을 다시 만들어 확인해 주세요.';
+    }
+    gate.hidden = ready;
+  }
+
+  const pctx = $('preview').getContext('2d', { alpha: false });
+  function frame(now) {
+    if (scene && !busy) {
+      const t = (now - previewStart) / 1000;
+      const intro = state.intro && t < LOOP;
+      scene.draw(pctx, t, intro);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- 진행 표시 ----------
+  function setProgress(box, p, text) {
+    box.hidden = false;
+    box.querySelector('.bar').style.width = `${Math.round(p * 100)}%`;
+    box.querySelector('.ptext').textContent = text;
+  }
+
+  function fmtSec(s) {
+    s = Math.max(0, Math.round(s));
+    return s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`;
+  }
+
+  function setBusy(v) {
+    busy = v;
+    document.querySelectorAll('.form-col input, .form-col select, .form-col button, #stepExport select, #stepExport input')
+      .forEach((el) => { el.disabled = v; });
+    updateGate();
+  }
+
+  function validate() {
+    if (!state.groom.trim() || !state.bride.trim()) {
+      alert('신랑과 신부 이름을 영문으로 입력해 주세요.');
+      (!state.groom.trim() ? $('groom') : $('bride')).focus();
+      return false;
+    }
+    return true;
+  }
+
+  function fileName(ext, suffix) {
+    const o = sceneOptions();
+    const clean = (s) => s.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'name';
+    const d = state.date ? state.date.replace(/-/g, '') : 'date';
+    return `wedding_${clean(o.groom)}_${clean(o.bride)}_${d}${suffix ? '_' + suffix : ''}.${ext}`;
+  }
+
+  // ---------- 샘플 ----------
+  async function makeSample() {
+    readForm();
+    if (!validate()) return;
+    setBusy(true);
+    cancelFlag = false;
+    $('btnSampleCancel').hidden = false;
+    $('sampleBox').hidden = true;
+    const box = $('sampleProgress');
+    setProgress(box, 0, '준비 중…');
+    const key = contentKey();
+    try {
+      const sc = await rebuildScene();
+      const t0 = performance.now();
+      const blob = await Enc.renderSample(sc, {
+        seconds: 15, intro: state.intro, bitrate: Number(state.quality),
+        isCancelled: () => cancelFlag,
+        onProgress: (p) => {
+          const el = (performance.now() - t0) / 1000;
+          const eta = p > 0.05 ? el / p - el : NaN;
+          setProgress(box, p, `샘플 만드는 중… ${Math.round(p * 100)}%${isFinite(eta) ? ` · 약 ${fmtSec(eta)} 남음` : ''}`);
+        },
+      });
+      if (sampleUrl) URL.revokeObjectURL(sampleUrl);
+      sampleUrl = URL.createObjectURL(blob);
+      const v = $('sampleVideo');
+      v.src = sampleUrl;
+      v.play().catch(() => {});
+      $('sampleDownload').href = sampleUrl;
+      $('sampleDownload').download = fileName('mp4', 'sample');
+      $('sampleBox').hidden = false;
+      box.hidden = true;
+      sampleKey = key;
+      sampleBps = blob.size / 15;
+      updateOutputs();
+    } catch (e) {
+      if (e instanceof Enc.CancelledError) {
+        box.hidden = true;
+      } else {
+        console.error(e);
+        setProgress(box, 0, '샘플 생성 실패');
+        alert(`샘플을 만들지 못했어요.\n${e.message || e}`);
+      }
+    } finally {
+      $('btnSampleCancel').hidden = true;
+      setBusy(false);
+      previewStart = performance.now();
+    }
+  }
+
+  // ---------- 최종 추출 ----------
+  async function makeFull() {
+    readForm();
+    if (!validate()) return;
+    if (sampleKey !== contentKey()) { updateGate(); return; }
+    const minutes = getMinutes();
+    const name = fileName('mp4', `${minutes}min`);
+
+    // 저장 위치 선택 창은 클릭 직후에 열어야 한다 (브라우저 보안 정책)
+    let handle = null;
+    if (window.showSaveFilePicker) {
+      try {
+        handle = await window.showSaveFilePicker({
+          suggestedName: name,
+          types: [{ description: 'MP4 영상', accept: { 'video/mp4': ['.mp4'] } }],
+        });
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; // 사용자가 취소
+        handle = null; // 지원 안 되면 다운로드 방식으로
+      }
+    }
+
+    setBusy(true);
+    cancelFlag = false;
+    $('btnExportCancel').hidden = false;
+    $('exportDone').hidden = true;
+    const box = $('exportProgress');
+    setProgress(box, 0, '준비 중…');
+    const t0 = performance.now();
+    try {
+      const sc = await rebuildScene();
+      const labels = { encode: '별빛 구간 만드는 중', mux: `${minutes}분 영상으로 이어 붙이는 중`, save: '파일 저장 마무리 중', done: '완료' };
+      const blob = await Enc.renderFull(sc, {
+        minutes, intro: state.intro, bitrate: Number(state.quality), fileHandle: handle,
+        isCancelled: () => cancelFlag,
+        onProgress: (p, phase) => {
+          const el = (performance.now() - t0) / 1000;
+          const eta = p > 0.05 ? el / p - el : NaN;
+          setProgress(box, p, `${labels[phase] || ''}… ${Math.round(p * 100)}%${isFinite(eta) && phase !== 'done' ? ` · 약 ${fmtSec(eta)} 남음` : ''}`);
+        },
+      });
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+      const took = (performance.now() - t0) / 1000;
+      setProgress(box, 1, '완료!');
+      const done = $('exportDone');
+      done.textContent = `✓ ${name} 저장 완료 (${fmtSec(took)} 소요)${blob ? ' · 다운로드 폴더를 확인하세요.' : ''}`;
+      done.hidden = false;
+    } catch (e) {
+      if (e instanceof Enc.CancelledError) {
+        setProgress(box, 0, '취소됨');
+      } else {
+        console.error(e);
+        setProgress(box, 0, '추출 실패');
+        alert(`영상을 만들지 못했어요.\n${e.message || e}`);
+      }
+    } finally {
+      $('btnExportCancel').hidden = true;
+      setBusy(false);
+      previewStart = performance.now();
+    }
+  }
+
+  // ---------- 이벤트 ----------
+  function bind() {
+    for (const f of [...FIELDS, ...CHECKS]) {
+      const el = $(f);
+      el.addEventListener('input', onChange);
+      el.addEventListener('change', onChange);
+    }
+    $('date').addEventListener('change', refreshDateFormats);
+    $('btnReplay').addEventListener('click', () => { previewStart = performance.now(); });
+    $('btnFullscreen').addEventListener('click', () => {
+      previewStart = performance.now();
+      const c = $('preview');
+      (c.requestFullscreen || c.webkitRequestFullscreen).call(c);
+    });
+    $('btnReseed').addEventListener('click', () => { state.seed = (state.seed || 1) + 1; onChange(); });
+    $('btnReset').addEventListener('click', () => {
+      if (!confirm('입력한 내용과 꾸미기 설정을 처음 상태로 되돌릴까요?')) return;
+      state = { ...DEFAULTS, date: todayISO() };
+      writeForm();
+      onChange();
+    });
+    $('btnSample').addEventListener('click', makeSample);
+    $('btnExport').addEventListener('click', makeFull);
+    $('btnSampleCancel').addEventListener('click', () => { cancelFlag = true; });
+    $('btnExportCancel').addEventListener('click', () => { cancelFlag = true; });
+    window.addEventListener('beforeunload', (e) => { if (busy) { e.preventDefault(); e.returnValue = ''; } });
+  }
+
+  // ---------- 시작 ----------
+  async function init() {
+    if (!Enc.isSupported()) $('unsupported').hidden = false;
+    buildStaticOptions();
+    load();
+    writeForm();
+    bind();
+    onChange();
+    await rebuildScene();
+    previewStart = performance.now();
+    requestAnimationFrame(frame);
+    // 폰트가 늦게 도착하면 다시 그린다
+    document.fonts.addEventListener('loadingdone', () => { sceneKey = ''; rebuildScene(); });
+  }
+
+  init();
+})();
