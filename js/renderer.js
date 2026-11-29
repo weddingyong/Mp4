@@ -20,7 +20,7 @@
   };
 
   const DENSITY = { low: 260, mid: 460, high: 720 };
-  const DENSITY_FLAT = { low: 110, mid: 170, high: 260 };
+  const DENSITY_FLAT = { low: 120, mid: 200, high: 320 };
 
   function mulberry32(a) {
     return function () {
@@ -237,32 +237,40 @@
           let nameSize = 100 * s;
           let connSize = 58 * s;
           const conn = o.connector || '';
+          const ls = o.letterSpacing == null ? 0.08 : o.letterSpacing; // em 단위 자간
+          const setLS = () => { g.letterSpacing = `${(ls * nameSize).toFixed(1)}px`; };
           const measure = () => {
+            setLS();
             g.font = this._font(nameSize, o.nameFont, nameWeight);
             const gw = g.measureText(o.groom).width;
             const bw = g.measureText(o.bride).width;
+            g.letterSpacing = '0px';
             g.font = this._font(connSize, o.scriptFont, 400);
             const cw = conn ? g.measureText(conn).width : 0;
-            const gap = conn ? nameSize * 0.85 : nameSize * 0.6;
+            const gap = conn ? nameSize * 1.1 : nameSize * 0.7;
             // 'and' 를 화면 가운데 두고 두 이름을 양옆으로 벌린다 (원본 배치)
             return { gw, bw, cw, gap, total: 2 * Math.max(gw, bw) + cw + gap * 2 };
           };
           let m = measure();
-          const maxW = W * 0.88;
+          const maxW = W * 0.92;
           if (m.total > maxW) {
             const k = maxW / m.total;
             nameSize *= k; connSize *= k;
             m = measure();
           }
           const half = m.cw / 2 + m.gap;
-          this._glowText(g, o.groom, cx - half, by, this._font(nameSize, o.nameFont, nameWeight), 'right');
+          const trail = ls * nameSize; // 마지막 글자 뒤에 붙는 자간 보정
+          setLS();
+          this._glowText(g, o.groom, cx - half + trail, by, this._font(nameSize, o.nameFont, nameWeight), 'right');
+          this._glowText(g, o.bride, cx + half, by, this._font(nameSize, o.nameFont, nameWeight), 'left');
+          g.letterSpacing = '0px';
           if (conn) {
             this._glowText(g, conn, cx, by + nameSize * 0.2, this._font(connSize, o.scriptFont, 400), 'center');
           }
-          this._glowText(g, o.bride, cx + half, by, this._font(nameSize, o.nameFont, nameWeight), 'left');
         } else if (ln.kind === 'date') {
-          g.letterSpacing = `${Math.round(2 * s)}px`;
-          this._glowText(g, o.dateText, cx, by, this._font(62 * s, o.dateFont || o.nameFont, o.dateWeight || nameWeight), 'center');
+          const dls = 2 * s + (o.letterSpacing == null ? 0.08 : o.letterSpacing) * 62 * s;
+          g.letterSpacing = `${dls.toFixed(1)}px`;
+          this._glowText(g, o.dateText, cx + dls / 2, by, this._font(62 * s, o.dateFont || o.nameFont, o.dateWeight || nameWeight), 'center');
           g.letterSpacing = '0px';
         } else if (ln.kind === 'extra') {
           g.letterSpacing = `${Math.round(5 * s)}px`;
@@ -331,8 +339,8 @@
           x, y,
           size: flat ? (big ? 7 + rnd() * 2 : 4.5 + rnd() * 2) : (big ? 8 + rnd() * 7 : 4 + rnd() * 4.5),
           base: flat ? 0.85 + rnd() * 0.15 : 0.45 + rnd() * 0.55,
-          amp: flat ? (rnd() < 0.4 ? 0.1 : 0.5 + rnd() * 0.4) : 0.45 + rnd() * 0.55,
-          k: harmonic(1, 12),
+          amp: flat ? (rnd() < 0.15 ? 0.2 : 0.8 + rnd() * 0.2) : 0.45 + rnd() * 0.55,
+          k: flat ? harmonic(2, 15) : harmonic(1, 12),
           ph: rnd() * TAU,
           tint: pick(),
         });
@@ -349,9 +357,9 @@
           this.sparkles.push({
             x, y,
             size: flat ? 14 + rnd() * 8 : 26 + rnd() * 34,
-            k: harmonic(1, 6),
+            k: flat ? harmonic(3, 10) : harmonic(1, 6),
             ph: rnd() * TAU,
-            sharp: flat ? 0.6 + rnd() * 0.8 : 3 + rnd() * 4,
+            sharp: flat ? 1.6 + rnd() * 1.6 : 3 + rnd() * 4,
             tint: pick(),
           });
         }
@@ -404,7 +412,7 @@
         const a = Math.pow(v, s.sharp) * starFade;
         if (a < 0.02) continue;
         g.globalAlpha = a;
-        const sz = this.flat ? s.size * (0.75 + 0.25 * v) : s.size * (0.55 + 0.6 * v);
+        const sz = this.flat ? s.size * (0.45 + 0.75 * v) : s.size * (0.55 + 0.6 * v);
         g.drawImage(this.sparkleSprites[s.tint], s.x - sz / 2, s.y - sz / 2, sz, sz);
       }
       for (const m of this.shooting) {

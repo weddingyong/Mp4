@@ -4,7 +4,7 @@
   const { Scene, loadFonts, LOOP, BACKGROUNDS } = window.StarScene;
   const Enc = window.StarEncoder;
   const $ = (id) => document.getElementById(id);
-  const STORE_KEY = 'starWeddingScreen.v5';
+  const STORE_KEY = 'starWeddingScreen.v6';
 
   const COLORS = [
     { id: 'lavender', label: '라벤더 핑크', text: '#f3d5f5', glow: '#e3a6ea' },
@@ -31,7 +31,7 @@
     topText: 'The Wedding of', connector: 'and', extraText: '',
     color: 'lavender', customColor: '#f3d5f5',
     scriptFont: 'Parisienne', nameFont: 'Bellefair', dateFont: '',
-    textScale: 1, textY: 0.37, glow: 0, background: 'plain', density: 'mid', starStyle: 'flat',
+    textScale: 1, letterSpacing: 0.08, textY: 0.37, glow: 0, background: 'plain', density: 'mid', starStyle: 'flat',
     sparkles: true, shooting: false, intro: true, seed: 1,
     duration: '10', customDur: 10, quality: '8000000',
   };
@@ -105,7 +105,7 @@
 
   // ---------- 상태 <-> 폼 ----------
   const FIELDS = ['groom', 'bride', 'date', 'dateFormat', 'topText', 'connector', 'extraText', 'scriptFont', 'nameFont', 'dateFont',
-    'textScale', 'textY', 'glow', 'background', 'density', 'starStyle', 'duration', 'customDur', 'quality'];
+    'textScale', 'letterSpacing', 'textY', 'glow', 'background', 'density', 'starStyle', 'duration', 'customDur', 'quality'];
   const CHECKS = ['autoCap', 'sparkles', 'shooting', 'intro'];
 
   function writeForm() {
@@ -123,6 +123,7 @@
     for (const f of FIELDS) state[f] = $(f).value;
     for (const c of CHECKS) state[c] = $(c).checked;
     state.textScale = Number(state.textScale);
+    state.letterSpacing = Number(state.letterSpacing);
     state.textY = Number(state.textY);
     state.glow = Number(state.glow);
   }
@@ -130,6 +131,8 @@
   function updateOutputs() {
     $('textScaleOut').textContent = `${Math.round(Number($('textScale').value) * 100)}%`;
     $('textYOut').textContent = `${Math.round(Number($('textY').value) * 100)}%`;
+    $('letterSpacingOut').textContent = `${Math.round(Number($('letterSpacing').value) * 100)}`;
+    document.querySelectorAll('#densitySeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === $('density').value)));
     $('glowOut').textContent = `${Math.round(Number($('glow').value) * 100)}%`;
     $('customDurWrap').hidden = $('duration').value !== 'custom';
     const mins = getMinutes();
@@ -181,6 +184,7 @@
       glowColor: color.glow,
       glow: state.glow,
       textScale: state.textScale,
+      letterSpacing: state.letterSpacing,
       textY: state.textY,
       background: state.background,
       density: state.density,
@@ -446,6 +450,10 @@
       writeForm();
       onChange();
     });
+    document.querySelectorAll('#densitySeg button').forEach((b) => b.addEventListener('click', () => {
+      if (busy) return;
+      $('density').value = b.dataset.v; onChange();
+    }));
     $('btnSample').addEventListener('click', makeSample);
     $('btnExport').addEventListener('click', makeFull);
     $('btnSampleCancel').addEventListener('click', () => { cancelFlag = true; });
