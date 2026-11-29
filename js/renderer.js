@@ -20,7 +20,7 @@
   };
 
   const DENSITY = { low: 260, mid: 460, high: 720 };
-  const DENSITY_FLAT = { low: 140, mid: 230, high: 360 };
+  const DENSITY_FLAT = { low: 110, mid: 170, high: 260 };
 
   function mulberry32(a) {
     return function () {
@@ -234,7 +234,7 @@
           this._glowText(g, o.topText, cx, by, this._font(118 * s, o.scriptFont, 400), 'center');
         } else if (ln.kind === 'names') {
           let nameSize = 100 * s;
-          let connSize = 70 * s;
+          let connSize = 58 * s;
           const conn = o.connector || '';
           const measure = () => {
             g.font = this._font(nameSize, o.nameFont, nameWeight);
@@ -242,8 +242,9 @@
             const bw = g.measureText(o.bride).width;
             g.font = this._font(connSize, o.scriptFont, 400);
             const cw = conn ? g.measureText(conn).width : 0;
-            const gap = conn ? nameSize * 0.55 : nameSize * 0.45;
-            return { gw, bw, cw, gap, total: gw + bw + cw + gap * 2 };
+            const gap = conn ? nameSize * 0.85 : nameSize * 0.6;
+            // 'and' 를 화면 가운데 두고 두 이름을 양옆으로 벌린다 (원본 배치)
+            return { gw, bw, cw, gap, total: 2 * Math.max(gw, bw) + cw + gap * 2 };
           };
           let m = measure();
           const maxW = W * 0.88;
@@ -252,14 +253,12 @@
             nameSize *= k; connSize *= k;
             m = measure();
           }
-          let x = cx - m.total / 2;
-          this._glowText(g, o.groom, x, by, this._font(nameSize, o.nameFont, nameWeight), 'left');
-          x += m.gw + m.gap;
+          const half = m.cw / 2 + m.gap;
+          this._glowText(g, o.groom, cx - half, by, this._font(nameSize, o.nameFont, nameWeight), 'right');
           if (conn) {
-            this._glowText(g, conn, x, by - nameSize * 0.06, this._font(connSize, o.scriptFont, 400), 'left');
+            this._glowText(g, conn, cx, by + nameSize * 0.2, this._font(connSize, o.scriptFont, 400), 'center');
           }
-          x += m.cw + m.gap;
-          this._glowText(g, o.bride, x, by, this._font(nameSize, o.nameFont, nameWeight), 'left');
+          this._glowText(g, o.bride, cx + half, by, this._font(nameSize, o.nameFont, nameWeight), 'left');
         } else if (ln.kind === 'date') {
           g.letterSpacing = `${Math.round(2 * s)}px`;
           this._glowText(g, o.dateText, cx, by, this._font(62 * s, o.dateFont || o.nameFont, o.dateWeight || nameWeight), 'center');
@@ -273,7 +272,7 @@
         }
       });
       this.textCanvas = c;
-      this.textBox = { x0: W * 0.04, x1: W * 0.96, y0: minY - 20, y1: maxY + 20 };
+      this.textBox = { x0: W * 0.1, x1: W * 0.9, y0: minY, y1: maxY };
     }
 
     _inText(x, y, pad) {
@@ -285,8 +284,14 @@
       const o = this.o;
       const rnd = mulberry32((o.seed || 1) * 104729 + 7);
       const flat = this.flat;
+      const mix = (a, b, k) => {
+        const A = hexToRgb(a), B = hexToRgb(b);
+        const h = (v) => Math.round(v).toString(16).padStart(2, '0');
+        return '#' + h(A.r + (B.r - A.r) * k) + h(A.g + (B.g - A.g) * k) + h(A.b + (B.b - A.b) * k);
+      };
+      const tc = o.textColor || '#f3d5f5';
       const tints = flat
-        ? ['#efe4ff', '#e4d4ff', '#f7f0ff', '#f3dcf6', '#ddd0ff']
+        ? [tc, tc, mix(tc, '#ffffff', 0.45), mix(tc, '#cdb8ff', 0.35)]
         : ['#ffffff', '#ffffff', '#f3e8ff', '#ffe9f4', '#e3ecff', o.glowColor || '#ffffff'];
       this.glowSprites = {};
       this.sparkleSprites = {};
@@ -303,13 +308,13 @@
       this.dust = [];
       for (let i = 0; i < n; i++) {
         const x = rnd() * W, y = rnd() * H;
-        if (this._inText(x, y, 0) && rnd() < 0.75) continue; // 글자 위에는 별을 줄인다
+        if (this._inText(x, y, 0) && rnd() < 0.6) continue; // 글자 위에는 별을 줄인다
         const big = rnd() < 0.12;
         this.dust.push({
           x, y,
-          size: flat ? (big ? 7 + rnd() * 2.5 : 3.5 + rnd() * 2.5) : (big ? 8 + rnd() * 7 : 4 + rnd() * 4.5),
-          base: flat ? 0.7 + rnd() * 0.3 : 0.45 + rnd() * 0.55,
-          amp: flat ? (rnd() < 0.35 ? 0.15 : 0.6 + rnd() * 0.4) : 0.45 + rnd() * 0.55,
+          size: flat ? (big ? 7 + rnd() * 2 : 4.5 + rnd() * 2) : (big ? 8 + rnd() * 7 : 4 + rnd() * 4.5),
+          base: flat ? 0.85 + rnd() * 0.15 : 0.45 + rnd() * 0.55,
+          amp: flat ? (rnd() < 0.4 ? 0.1 : 0.5 + rnd() * 0.4) : 0.45 + rnd() * 0.55,
           k: harmonic(1, 12),
           ph: rnd() * TAU,
           tint: pick(),
@@ -318,7 +323,7 @@
 
       this.sparkles = [];
       if (o.sparkles !== false) {
-        const m = Math.round(n / (flat ? 4 : 11));
+        const m = Math.round(n / (flat ? 2.2 : 11));
         let tries = 0;
         while (this.sparkles.length < m && tries < m * 20) {
           tries++;
@@ -326,10 +331,10 @@
           if (this._inText(x, y, flat ? 10 : 30)) continue;
           this.sparkles.push({
             x, y,
-            size: flat ? 13 + rnd() * 10 : 26 + rnd() * 34,
+            size: flat ? 14 + rnd() * 8 : 26 + rnd() * 34,
             k: harmonic(1, 6),
             ph: rnd() * TAU,
-            sharp: flat ? 1 + rnd() * 1.5 : 3 + rnd() * 4,
+            sharp: flat ? 0.6 + rnd() * 0.8 : 3 + rnd() * 4,
             tint: pick(),
           });
         }
