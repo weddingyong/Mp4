@@ -32,7 +32,7 @@
       <canvas id="preview" width="1920" height="1080" aria-label="영상 미리보기"></canvas>
     </div>
     <div class="preview-bar">
-      <span class="muted">실시간 미리보기 · 실제 영상과 같은 방식으로 그려져요</span>
+      <span class="muted">미리보기</span>
       <div class="btns">
         <button type="button" class="ghost" id="btnReplay">처음부터 재생</button>
         <button type="button" class="ghost" id="btnFullscreen">전체화면</button>
@@ -40,8 +40,8 @@
     </div>
 
     <div class="card step" id="stepSample">
-      <div class="step-head"><span class="num">3</span><h2>샘플 확인하기</h2></div>
-      <p class="muted">처음 15초를 실제 MP4로 만들어 봐요. 글씨가 잘리거나 깨지지 않는지 확인한 다음 최종 추출로 넘어가세요.</p>
+      <div class="step-head"><span class="num">2</span><h2>샘플 확인하기</h2></div>
+      <p class="muted">버튼을 누르면 15초짜리 샘플이 나와요. 잘 나오는지 확인해 주세요.</p>
       <div class="row">
         <button type="button" class="primary" id="btnSample">샘플 영상 만들기 (15초)</button>
         <button type="button" class="ghost" id="btnSampleCancel" hidden>취소</button>
@@ -50,43 +50,30 @@
       <div id="sampleBox" hidden>
         <video id="sampleVideo" controls loop playsinline muted></video>
         <div class="row between">
-          <span class="ok">✓ 샘플이 준비됐어요. 확인했다면 아래에서 최종 영상을 추출하세요.</span>
+          <span class="ok">✓ 괜찮으면 아래 ③에서 영상을 저장하세요.</span>
           <a id="sampleDownload" class="link" download="sample.mp4">샘플 저장</a>
         </div>
       </div>
     </div>
 
     <div class="card step" id="stepExport">
-      <div class="step-head"><span class="num">4</span><h2>최종 MP4 추출</h2></div>
-      <div class="grid2">
-        <label>영상 길이
-          <select id="duration">
-            <option value="1">1분</option>
-            <option value="3">3분</option>
-            <option value="5">5분</option>
-            <option value="7">7분</option>
-            <option value="10" selected>10분</option>
-            <option value="15">15분</option>
-            <option value="custom">직접 입력</option>
-          </select>
-        </label>
-        <label id="customDurWrap" hidden>길이(분)
-          <input type="number" id="customDur" min="1" max="60" step="1" value="10">
-        </label>
-        <label>화질
-          <select id="quality">
-            <option value="12000000">최고화질 (12Mbps)</option>
-            <option value="8000000" selected>표준 (8Mbps) · 권장</option>
-            <option value="5000000">가볍게 (5Mbps)</option>
-          </select>
-        </label>
-      </div>
+      <div class="step-head"><span class="num">3</span><h2>영상 저장하기</h2></div>
+      <label>영상 길이
+        <select id="duration">
+          <option value="5">5분</option>
+          <option value="10" selected>10분</option>
+          <option value="15">15분</option>
+          <option value="30">30분</option>
+          <option value="custom" hidden>직접 입력</option>
+        </select>
+      </label>
+      <span id="customDurWrap" hidden><input type="number" id="customDur" value="10"></span>
       <p class="muted small" id="exportInfo"></p>
       <div class="row">
-        <button type="button" class="primary big" id="btnExport" disabled>최종 MP4 추출</button>
+        <button type="button" class="primary big" id="btnExport" disabled>MP4 영상 저장</button>
         <button type="button" class="ghost" id="btnExportCancel" hidden>취소</button>
       </div>
-      <p class="hint" id="exportGate">먼저 위에서 <b>샘플 영상</b>을 만들어 확인해 주세요.</p>
+      <p class="hint" id="exportGate">먼저 ② 샘플을 확인해 주세요.</p>
       <div class="progress" id="exportProgress" hidden><div class="bar"></div><span class="ptext"></span></div>
       <p class="ok" id="exportDone" hidden></p>
       <a class="primary big dl" id="exportDownload" hidden>영상 저장하기 ⬇</a>
@@ -95,7 +82,7 @@
 
   <section class="form-col">
     <div class="card step">
-      <div class="step-head"><span class="num">1</span><h2>기본 정보</h2></div>
+      <div class="step-head"><span class="num">1</span><h2>이름과 날짜 입력</h2></div>
       <label>신랑 이름 (영문)
         <input type="text" id="groom" placeholder="Lee Cheongyeob" autocomplete="off" spellcheck="false">
       </label>
@@ -103,19 +90,27 @@
         <input type="text" id="bride" placeholder="Choi Jimin" autocomplete="off" spellcheck="false">
       </label>
       <p class="warn" id="nameWarn" hidden>영문 필기체·세리프 폰트에는 한글이 없어서 모양이 어색할 수 있어요. 영문으로 입력해 주세요.</p>
-      <label class="check"><input type="checkbox" id="autoCap" checked> 이름 첫 글자 자동 대문자</label>
+      <label>예식 날짜
+        <input type="date" id="date">
+      </label>
+    </div>
+
+    <details class="card adv">
+      <summary>더 꾸미기 <span class="muted">(선택 · 안 건드려도 돼요)</span></summary>
+      <div class="adv-body">
       <div class="grid2">
-        <label>예식 날짜
-          <input type="date" id="date">
-        </label>
         <label>날짜 표기
           <select id="dateFormat"></select>
         </label>
+        <label>화질
+          <select id="quality">
+            <option value="12000000">최고화질</option>
+            <option value="8000000" selected>표준 (권장)</option>
+            <option value="5000000">가볍게</option>
+          </select>
+        </label>
       </div>
-    </div>
-
-    <div class="card step">
-      <div class="step-head"><span class="num">2</span><h2>꾸미기</h2></div>
+      <label class="check"><input type="checkbox" id="autoCap" checked> 이름 첫 글자 자동 대문자</label>
 
       <div class="grid2">
         <label>윗줄 문구
@@ -184,7 +179,6 @@
             <option>Marcellus</option>
           </select>
         </label>
-        <p class="muted small" style="grid-column:1/-1;margin-top:-4px">※ Cormorant·EB Garamond는 숫자가 들쭉날쭉한 클래식 숫자예요. 날짜에는 Bellefair·Gilda Display를 추천해요.</p>
       </div>
 
       <div class="grid2">
@@ -224,17 +218,7 @@
       <label class="check"><input type="checkbox" id="intro" checked> 영상 시작 시 글씨가 서서히 나타나기</label>
 
       <button type="button" class="link" id="btnReset">설정 초기화</button>
-    </div>
-
-    <details class="card help">
-      <summary>사용 팁</summary>
-      <ul>
-        <li>이 사이트는 영상을 <b>내 컴퓨터 안에서</b> 만들어요. 입력한 이름은 어디에도 전송되지 않아요.</li>
-        <li>최종 추출을 누르면 저장 위치를 먼저 물어봐요. 10분 영상도 보통 1~3분이면 완성돼요.</li>
-        <li>영상은 30초 주기로 별이 자연스럽게 반짝여서, 반복 재생해도 끊김이 없어요.</li>
-        <li>현장 PC에서 급할 땐 <b>전체화면</b> 버튼으로 이 미리보기를 그대로 띄워도 돼요.</li>
-        <li>최근 입력한 설정은 이 브라우저에 기억돼요.</li>
-      </ul>
+      </div>
     </details>
   </section>
 </main>

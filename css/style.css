@@ -130,6 +130,7 @@ video { width: 100%; border-radius: 10px; background: #000; aspect-ratio: 16 / 9
   .preview-wrap { order: 1; }
   .preview-bar { order: 2; margin-top: -8px; }
   .form-col > .step { order: 3; }
+  .adv { order: 6; }
   #stepSample { order: 4; }
   #stepExport { order: 5; }
   .help { order: 6; }
@@ -140,3 +141,9 @@ video { width: 100%; border-radius: 10px; background: #000; aspect-ratio: 16 / 9
 }
 
 a.dl { display: inline-block; text-align: center; text-decoration: none; border-radius: 10px; align-self: flex-start; }
+
+.adv summary { cursor: pointer; font-weight: 700; list-style: none; }
+.adv summary::-webkit-details-marker { display: none; }
+.adv summary::before { content: '＋ '; color: var(--accent); }
+.adv[open] summary::before { content: '－ '; }
+.adv-body { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }

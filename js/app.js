@@ -4,7 +4,7 @@
   const { Scene, loadFonts, LOOP, BACKGROUNDS } = window.StarScene;
   const Enc = window.StarEncoder;
   const $ = (id) => document.getElementById(id);
-  const STORE_KEY = 'starWeddingScreen.v2';
+  const STORE_KEY = 'starWeddingScreen.v3';
 
   const COLORS = [
     { id: 'lavender', label: '라벤더 핑크', text: '#f3d5f5', glow: '#e3a6ea' },
@@ -110,6 +110,7 @@
 
   function writeForm() {
     for (const f of FIELDS) $(f).value = state[f];
+    if (!$('duration').value) $('duration').value = '10';
     for (const c of CHECKS) $(c).checked = !!state[c];
     $('customColor').value = state.customColor;
     refreshDateFormats();
@@ -132,12 +133,12 @@
     $('glowOut').textContent = `${Math.round(Number($('glow').value) * 100)}%`;
     $('customDurWrap').hidden = $('duration').value !== 'custom';
     const mins = getMinutes();
-    let sizeText = '샘플을 만들면 예상 용량을 알려드려요';
+    let sizeText = '';
     if (sampleBps) {
       const mb = Math.max(1, Math.round((sampleBps * mins * 60) / 1e6));
-      sizeText = `예상 용량 약 ${mb >= 1000 ? (mb / 1000).toFixed(1) + 'GB' : mb + 'MB'} 이하`;
+      sizeText = ` · 약 ${mb >= 1000 ? (mb / 1000).toFixed(1) + 'GB' : mb + 'MB'}`;
     }
-    $('exportInfo').textContent = `1920×1080 · 30fps · ${mins}분 · ${sizeText}`;
+    $('exportInfo').textContent = `1920×1080 고화질 · ${mins}분${sizeText}`;
   }
 
   function getMinutes() {
@@ -238,11 +239,11 @@
     $('btnSample').disabled = busy || !Enc.isSupported();
     const gate = $('exportGate');
     if (!namesOk) {
-      gate.innerHTML = '신랑·신부 이름을 입력한 뒤 <b>샘플 영상</b>을 먼저 확인해 주세요.';
+      gate.innerHTML = '① 이름을 넣고 ② 샘플을 확인해 주세요.';
     } else if (sampleKey === null) {
-      gate.innerHTML = '먼저 위에서 <b>샘플 영상</b>을 만들어 확인해 주세요.';
+      gate.innerHTML = '먼저 ② 샘플을 확인해 주세요.';
     } else if (!ready) {
-      gate.innerHTML = '설정이 바뀌었어요. <b>샘플 영상</b>을 다시 만들어 확인해 주세요.';
+      gate.innerHTML = '내용이 바뀌었어요. ② 샘플을 다시 확인해 주세요.';
     }
     gate.hidden = ready;
   }
