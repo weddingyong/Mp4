@@ -4,7 +4,7 @@
   const { Scene, loadFonts, LOOP, BACKGROUNDS } = window.StarScene;
   const Enc = window.StarEncoder;
   const $ = (id) => document.getElementById(id);
-  const STORE_KEY = 'starWeddingScreen.v4';
+  const STORE_KEY = 'starWeddingScreen.v5';
 
   const COLORS = [
     { id: 'lavender', label: '라벤더 핑크', text: '#f3d5f5', glow: '#e3a6ea' },
@@ -30,7 +30,7 @@
     groom: '', bride: '', autoCap: true, date: '', dateFormat: 'us',
     topText: 'The Wedding of', connector: 'and', extraText: '',
     color: 'lavender', customColor: '#f3d5f5',
-    scriptFont: 'Great Vibes', nameFont: 'Bellefair', dateFont: '',
+    scriptFont: 'Parisienne', nameFont: 'Bellefair', dateFont: '',
     textScale: 1, textY: 0.37, glow: 0, background: 'plain', density: 'mid', starStyle: 'flat',
     sparkles: true, shooting: false, intro: true, seed: 1,
     duration: '10', customDur: 10, quality: '8000000',
@@ -172,6 +172,7 @@
       dateText: d ? fmt.f(d) : '',
       extraText: state.extraText.trim(),
       scriptFont: state.scriptFont,
+      topScale: 0.72,
       nameFont: state.nameFont,
       nameWeight: weightOf(state.nameFont),
       dateFont: state.dateFont || state.nameFont,

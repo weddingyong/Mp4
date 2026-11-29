@@ -209,7 +209,8 @@
 
       const lines = [];
       if (o.topText) lines.push({ kind: 'top', h: 0 });
-      lines.push({ kind: 'names', h: (o.topText ? 150 : 0) * s });
+      const ts = o.topScale || 1;
+      lines.push({ kind: 'names', h: (o.topText ? 150 * (0.35 + 0.65 * ts) : 0) * s });
       if (o.dateText) lines.push({ kind: 'date', h: 108 * s });
       if (o.extraText) lines.push({ kind: 'extra', h: (o.dateText ? 80 : 90) * s });
 
@@ -231,7 +232,7 @@
         minY = Math.min(minY, by - 110 * s);
         maxY = Math.max(maxY, by + 30 * s);
         if (ln.kind === 'top') {
-          this._glowText(g, o.topText, cx, by, this._font(118 * s, o.scriptFont, 400), 'center');
+          this._glowText(g, o.topText, cx, by, this._font(118 * s * (o.topScale || 1), o.scriptFont, 400), 'center');
         } else if (ln.kind === 'names') {
           let nameSize = 100 * s;
           let connSize = 58 * s;
