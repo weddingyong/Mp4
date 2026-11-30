@@ -17,6 +17,7 @@
     <div>
       <h1>별빛 웨딩 스크린</h1>
       <p>이름과 날짜만 넣으면 LED 스크린용 별빛 영상(1920×1080 MP4)이 만들어져요.</p>
+      <p class="credit">사회자 이용진이 만든 페이지 · <a href="https://instagram.com/wedding_yong" target="_blank" rel="noopener">@wedding_yong</a></p>
     </div>
   </div>
 </header>
@@ -37,6 +38,35 @@
         <button type="button" class="ghost" id="btnReplay">처음부터 재생</button>
         <button type="button" class="ghost" id="btnFullscreen">전체화면</button>
       </div>
+    </div>
+
+  </section>
+
+  <section class="form-col">
+    <div class="card step">
+      <div class="step-head"><span class="num">1</span><h2>이름과 날짜 입력</h2></div>
+      <label>신랑 이름 (영문)
+        <input type="text" id="groom" placeholder="Lee Yongjin" autocomplete="off" spellcheck="false">
+      </label>
+      <label>신부 이름 (영문)
+        <input type="text" id="bride" placeholder="Lee Yongsoon" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="warn" id="nameWarn" hidden>영문 필기체·세리프 폰트에는 한글이 없어서 모양이 어색할 수 있어요. 영문으로 입력해 주세요.</p>
+      <label>예식 날짜
+        <input type="date" id="date">
+      </label>
+      <div class="field">
+        <span class="field-label">별 양</span>
+        <div class="seg" id="densitySeg" role="radiogroup" aria-label="별 양">
+          <button type="button" data-v="low">조금</button>
+          <button type="button" data-v="mid">보통</button>
+          <button type="button" data-v="high">많음</button>
+        </div>
+        <input type="hidden" id="density" value="mid">
+      </div>
+      <label><span>자간 (글자 사이 간격) <output id="letterSpacingOut"></output></span>
+        <input type="range" id="letterSpacing" min="0" max="0.3" step="0.01" value="0.08">
+      </label>
     </div>
 
     <div class="card step" id="stepSample">
@@ -68,6 +98,16 @@
         </select>
       </label>
       <span id="customDurWrap" hidden><input type="number" id="customDur" value="10"></span>
+      <div class="field">
+        <span class="field-label">화질</span>
+        <div class="seg" id="qualitySeg" role="radiogroup" aria-label="화질">
+          <button type="button" data-v="5000000">가볍게</button>
+          <button type="button" data-v="8000000">표준 (권장)</button>
+          <button type="button" data-v="12000000">고화질</button>
+        </div>
+        <input type="hidden" id="quality" value="8000000">
+      </div>
+      <table class="sizes" id="sizeTable" aria-label="예상 용량"></table>
       <p class="muted small" id="exportInfo"></p>
       <div class="row">
         <button type="button" class="primary big" id="btnExport" disabled>MP4 영상 저장</button>
@@ -78,48 +118,12 @@
       <p class="ok" id="exportDone" hidden></p>
       <a class="primary big dl" id="exportDownload" hidden>영상 저장하기 ⬇</a>
     </div>
-  </section>
-
-  <section class="form-col">
-    <div class="card step">
-      <div class="step-head"><span class="num">1</span><h2>이름과 날짜 입력</h2></div>
-      <label>신랑 이름 (영문)
-        <input type="text" id="groom" placeholder="Lee Cheongyeob" autocomplete="off" spellcheck="false">
-      </label>
-      <label>신부 이름 (영문)
-        <input type="text" id="bride" placeholder="Choi Jimin" autocomplete="off" spellcheck="false">
-      </label>
-      <p class="warn" id="nameWarn" hidden>영문 필기체·세리프 폰트에는 한글이 없어서 모양이 어색할 수 있어요. 영문으로 입력해 주세요.</p>
-      <label>예식 날짜
-        <input type="date" id="date">
-      </label>
-      <div class="field">
-        <span class="field-label">별 양</span>
-        <div class="seg" id="densitySeg" role="radiogroup" aria-label="별 양">
-          <button type="button" data-v="low">조금</button>
-          <button type="button" data-v="mid">보통</button>
-          <button type="button" data-v="high">많음</button>
-        </div>
-        <input type="hidden" id="density" value="mid">
-      </div>
-      <label><span>자간 (글자 사이 간격) <output id="letterSpacingOut"></output></span>
-        <input type="range" id="letterSpacing" min="0" max="0.3" step="0.01" value="0.08">
-      </label>
-    </div>
-
     <details class="card adv">
       <summary>더 꾸미기 <span class="muted">(선택 · 안 건드려도 돼요)</span></summary>
       <div class="adv-body">
       <div class="grid2">
         <label>날짜 표기
           <select id="dateFormat"></select>
-        </label>
-        <label>화질
-          <select id="quality">
-            <option value="12000000">최고화질</option>
-            <option value="8000000" selected>표준 (권장)</option>
-            <option value="5000000">가볍게</option>
-          </select>
         </label>
       </div>
       <label class="check"><input type="checkbox" id="autoCap" checked> 이름 첫 글자 자동 대문자</label>
@@ -206,20 +210,14 @@
         <label>배경
           <select id="background"></select>
         </label>
-        <label>별 스타일
-          <select id="starStyle">
-            <option value="flat" selected>깔끔한 점 (LED 기본)</option>
-            <option value="glow">은은한 빛 번짐</option>
-          </select>
-        </label>
         <div class="field">
           <span class="field-label">별 배치</span>
           <button type="button" class="ghost" id="btnReseed">다시 섞기 ↻</button>
         </div>
       </div>
 
-      <label class="check"><input type="checkbox" id="sparkles" checked> ✦ 모양 반짝이 별</label>
-      <label class="check"><input type="checkbox" id="shooting"> 가끔 지나가는 별똥별</label>
+      <label class="check"><input type="checkbox" id="milkyway" checked> 은하수 띠</label>
+      <label class="check"><input type="checkbox" id="shooting" checked> 가끔 지나가는 별똥별 (작고 은은하게)</label>
       <label class="check"><input type="checkbox" id="intro" checked> 영상 시작 시 글씨가 서서히 나타나기</label>
 
       <button type="button" class="link" id="btnReset">설정 초기화</button>
@@ -228,7 +226,7 @@
   </section>
 </main>
 
-<footer class="foot">1920×1080 · 30fps · H.264 MP4</footer>
+<footer class="foot">made by 사회자 이용진 · <a href="https://instagram.com/wedding_yong" target="_blank" rel="noopener">instagram @wedding_yong</a></footer>
 
 <script src="vendor/mp4-muxer.js"></script>
 <script src="js/renderer.js"></script>

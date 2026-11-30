@@ -4,7 +4,7 @@
   const { Scene, loadFonts, LOOP, BACKGROUNDS } = window.StarScene;
   const Enc = window.StarEncoder;
   const $ = (id) => document.getElementById(id);
-  const STORE_KEY = 'starWeddingScreen.v6';
+  const STORE_KEY = 'starWeddingScreen.v7';
 
   const COLORS = [
     { id: 'lavender', label: '라벤더 핑크', text: '#f3d5f5', glow: '#e3a6ea' },
@@ -31,8 +31,8 @@
     topText: 'The Wedding of', connector: 'and', extraText: '',
     color: 'lavender', customColor: '#f3d5f5',
     scriptFont: 'Parisienne', nameFont: 'Bellefair', dateFont: '',
-    textScale: 1, letterSpacing: 0.08, textY: 0.37, glow: 0, background: 'plain', density: 'mid', starStyle: 'flat',
-    sparkles: true, shooting: false, intro: true, seed: 1,
+    textScale: 1, letterSpacing: 0.08, textY: 0.37, glow: 0, background: 'plain', density: 'mid',
+    milkyway: true, shooting: true, intro: true, seed: 1,
     duration: '10', customDur: 10, quality: '8000000',
   };
 
@@ -44,7 +44,8 @@
   let cancelFlag = false;
   let sampleUrl = null;
   let exportUrl = null;
-  let sampleBps = null; // 샘플로 잰 실제 초당 용량(바이트)
+  let sampleBps = null;
+  let sampleQuality = null; // 샘플로 잰 실제 초당 용량(바이트)
   let previewStart = performance.now();
 
   // ---------- 초기 UI 구성 ----------
@@ -105,8 +106,8 @@
 
   // ---------- 상태 <-> 폼 ----------
   const FIELDS = ['groom', 'bride', 'date', 'dateFormat', 'topText', 'connector', 'extraText', 'scriptFont', 'nameFont', 'dateFont',
-    'textScale', 'letterSpacing', 'textY', 'glow', 'background', 'density', 'starStyle', 'duration', 'customDur', 'quality'];
-  const CHECKS = ['autoCap', 'sparkles', 'shooting', 'intro'];
+    'textScale', 'letterSpacing', 'textY', 'glow', 'background', 'density', 'duration', 'customDur', 'quality'];
+  const CHECKS = ['autoCap', 'milkyway', 'shooting', 'intro'];
 
   function writeForm() {
     for (const f of FIELDS) $(f).value = state[f];
@@ -133,15 +134,46 @@
     $('textYOut').textContent = `${Math.round(Number($('textY').value) * 100)}%`;
     $('letterSpacingOut').textContent = `${Math.round(Number($('letterSpacing').value) * 100)}`;
     document.querySelectorAll('#densitySeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === $('density').value)));
+    document.querySelectorAll('#qualitySeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === $('quality').value)));
+    renderSizeTable();
     $('glowOut').textContent = `${Math.round(Number($('glow').value) * 100)}%`;
     $('customDurWrap').hidden = $('duration').value !== 'custom';
     const mins = getMinutes();
-    let sizeText = '';
-    if (sampleBps) {
-      const mb = Math.max(1, Math.round((sampleBps * mins * 60) / 1e6));
-      sizeText = ` · 약 ${mb >= 1000 ? (mb / 1000).toFixed(1) + 'GB' : mb + 'MB'}`;
+    const q = $('quality').value;
+    const maxMB = estimateMB(q, mins);
+    let info = `선택: ${mins}분 · ${QUALITY_LABEL[q] || ''} → 최대 약 ${fmtMB(maxMB)}`;
+    if (sampleBps && sampleQuality === q) {
+      // 샘플(글씨 페이드인 포함)은 본 영상보다 2배가량 무거워 0.55 를 곱한다 (실측 기준)
+      info += ` · 이 기기에서는 약 ${fmtMB(Math.min(maxMB, (sampleBps * 60 * mins * 0.55) / 1e6))} 예상`;
+    } else {
+      info += ' · 샘플을 만들면 이 기기 기준 예상 용량도 알려드려요';
     }
-    $('exportInfo').textContent = `1920×1080 고화질 · ${mins}분${sizeText}`;
+    $('exportInfo').textContent = info;
+  }
+
+  // 화질별 최대 용량(MB/분) = 비트레이트 × 60초. 실제 파일은 기기 인코더에 따라 이보다 작을 수 있다.
+  const BASE_MB_PER_MIN = { '5000000': 37.5, '8000000': 60, '12000000': 90 };
+  const QUALITY_LABEL = { '5000000': '가볍게', '8000000': '표준', '12000000': '고화질' };
+  const SIZE_MINUTES = [5, 10, 15, 30];
+
+  function estimateMB(q, mins) {
+    return BASE_MB_PER_MIN[q] * mins;
+  }
+  function fmtMB(mb) {
+    return mb >= 1000 ? `${(mb / 1000).toFixed(1)}GB` : `${Math.max(1, Math.round(mb))}MB`;
+  }
+  function renderSizeTable() {
+    const t = $('sizeTable');
+    if (!t) return;
+    const curQ = $('quality').value;
+    const curM = getMinutes();
+    const qs = ['5000000', '8000000', '12000000'];
+    let h = '<tr><th>최대 용량</th>' + qs.map((q) => `<th>${QUALITY_LABEL[q]}</th>`).join('') + '</tr>';
+    const mins = SIZE_MINUTES.includes(curM) ? SIZE_MINUTES : [...SIZE_MINUTES, curM].sort((a, b) => a - b);
+    for (const m of mins) {
+      h += `<tr><td>${m}분</td>` + qs.map((q) => `<td class="${q === curQ && m === curM ? 'sel' : ''}">${fmtMB(estimateMB(q, m))}</td>`).join('') + '</tr>';
+    }
+    t.innerHTML = h;
   }
 
   function getMinutes() {
@@ -188,8 +220,7 @@
       textY: state.textY,
       background: state.background,
       density: state.density,
-      starStyle: state.starStyle,
-      sparkles: state.sparkles,
+      milkyway: state.milkyway,
       shooting: state.shooting,
       seed: state.seed,
     };
@@ -332,6 +363,7 @@
       box.hidden = true;
       sampleKey = key;
       sampleBps = blob.size / 15;
+      sampleQuality = state.quality;
       updateOutputs();
     } catch (e) {
       if (e instanceof Enc.CancelledError) {
@@ -450,6 +482,10 @@
       writeForm();
       onChange();
     });
+    document.querySelectorAll('#qualitySeg button').forEach((b) => b.addEventListener('click', () => {
+      if (busy) return;
+      $('quality').value = b.dataset.v; onChange();
+    }));
     document.querySelectorAll('#densitySeg button').forEach((b) => b.addEventListener('click', () => {
       if (busy) return;
       $('density').value = b.dataset.v; onChange();

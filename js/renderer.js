@@ -19,8 +19,7 @@
     blue:   { label: '블루 아워',     center: '#0f2547', mid: '#081429', edge: '#01050d', haze: ['#3f6fb0', '#2b4f8f', '#5c5fb0'] },
   };
 
-  const DENSITY = { low: 260, mid: 460, high: 720 };
-  const DENSITY_FLAT = { low: 120, mid: 200, high: 320 };
+  const DENSITY = { low: 220, mid: 380, high: 600 };
 
   function mulberry32(a) {
     return function () {
@@ -66,75 +65,16 @@
     return c;
   }
 
-  // 십자 모양으로 반짝이는 별
-  function makeSparkleSprite(tint) {
-    const s = 128, c = makeCanvas(s, s), g = c.getContext('2d');
-    const m = s / 2;
-    g.globalCompositeOperation = 'lighter';
-    const core = g.createRadialGradient(m, m, 0, m, m, s * 0.22);
-    core.addColorStop(0, 'rgba(255,255,255,1)');
-    core.addColorStop(0.25, rgba(tint, 0.8));
-    core.addColorStop(1, rgba(tint, 0));
-    g.fillStyle = core;
-    g.fillRect(0, 0, s, s);
-    const ray = (len, w) => {
-      for (const rot of [0, Math.PI / 2]) {
-        g.save();
-        g.translate(m, m);
-        g.rotate(rot);
-        const lg = g.createLinearGradient(-len, 0, len, 0);
-        lg.addColorStop(0, rgba(tint, 0));
-        lg.addColorStop(0.5, 'rgba(255,255,255,0.95)');
-        lg.addColorStop(1, rgba(tint, 0));
-        g.fillStyle = lg;
-        g.beginPath();
-        g.moveTo(-len, 0);
-        g.quadraticCurveTo(0, -w, len, 0);
-        g.quadraticCurveTo(0, w, -len, 0);
-        g.fill();
-        g.restore();
-      }
-    };
-    ray(m * 0.98, 3.2);
-    return c;
-  }
-
-  // 번짐 없는 또렷한 점 (LED 스타일)
-  function makeDotSprite(tint) {
-    const s = 32, c = makeCanvas(s, s), g = c.getContext('2d');
-    g.fillStyle = tint;
-    g.beginPath();
-    g.arc(s / 2, s / 2, s / 2 - 1, 0, TAU);
-    g.fill();
-    return c;
-  }
-
-  // 번짐 없는 작은 ✦ 모양 별
-  function makeTwinkleSprite(tint) {
-    const s = 64, c = makeCanvas(s, s), g = c.getContext('2d');
-    const m = s / 2, r = s / 2 - 1, k = r * 0.16;
-    g.fillStyle = tint;
-    g.beginPath();
-    g.moveTo(m, m - r);
-    g.quadraticCurveTo(m + k, m - k, m + r, m);
-    g.quadraticCurveTo(m + k, m + k, m, m + r);
-    g.quadraticCurveTo(m - k, m + k, m - r, m);
-    g.quadraticCurveTo(m - k, m - k, m, m - r);
-    g.fill();
-    return c;
-  }
-
   class Scene {
     /**
      * @param {object} o 설정값
      *  groom, bride, topText, connector, dateText, extraText,
      *  scriptFont, nameFont, nameWeight, textColor, glowColor, glow (0~2),
-     *  textScale, textY (0~1), background, density, sparkles(bool), shooting(bool), seed
+     *  textScale, letterSpacing, textY (0~1), background, density, milkyway(bool), shooting(bool), seed
      */
     constructor(o) {
       this.o = o;
       this.bg = BACKGROUNDS[o.background] || BACKGROUNDS.plain;
-      this.flat = o.starStyle !== 'glow';
       this._buildBackground();
       this._buildText();
       this._buildStars();
@@ -308,76 +248,114 @@
     _buildStars() {
       const o = this.o;
       const rnd = mulberry32((o.seed || 1) * 104729 + 7);
-      const flat = this.flat;
-      const mix = (a, b, k) => {
-        const A = hexToRgb(a), B = hexToRgb(b);
-        const h = (v) => Math.round(v).toString(16).padStart(2, '0');
-        return '#' + h(A.r + (B.r - A.r) * k) + h(A.g + (B.g - A.g) * k) + h(A.b + (B.b - A.b) * k);
+      // 가우시안 난수 (은하수 띠 폭 분포용)
+      const gauss = () => {
+        let u = 0, v = 0;
+        while (u === 0) u = rnd();
+        while (v === 0) v = rnd();
+        return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v);
       };
-      const tc = o.textColor || '#f3d5f5';
-      const tints = flat
-        ? [tc, tc, mix(tc, '#ffffff', 0.45), mix(tc, '#cdb8ff', 0.35)]
-        : ['#ffffff', '#ffffff', '#f3e8ff', '#ffe9f4', '#e3ecff', o.glowColor || '#ffffff'];
+      // 실제 별빛 색: 대부분 흰색, 일부 푸른빛/따뜻한빛
+      const tints = ['#ffffff', '#ffffff', '#ffffff', '#eef3ff', '#dfe8ff', '#fff4e6', '#f6ecff'];
       this.glowSprites = {};
-      this.sparkleSprites = {};
-      for (const t of [...tints, '#ffffff']) {
-        if (!this.glowSprites[t]) {
-          this.glowSprites[t] = flat ? makeDotSprite(t) : makeGlowSprite(t);
-          this.sparkleSprites[t] = flat ? makeTwinkleSprite(t) : makeSparkleSprite(t);
-        }
+      for (const t of tints) {
+        if (!this.glowSprites[t]) this.glowSprites[t] = makeGlowSprite(t);
       }
       const pick = () => tints[Math.floor(rnd() * tints.length)];
-      const harmonic = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1)); // LOOP 동안 몇 번 반짝일지 (정수)
+      const harmonic = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1)); // LOOP 동안 반짝이는 횟수(정수)
+      const free = (x, y, pad) => !(this._inText(x, y, 0) && this._onGlyph(x, y, pad));
 
-      const n = (flat ? DENSITY_FLAT : DENSITY)[o.density] || (flat ? DENSITY_FLAT.mid : DENSITY.mid);
+      const n = DENSITY[o.density] || DENSITY.mid;
       this.dust = [];
-      for (let i = 0; i < n; i++) {
-        const x = rnd() * W, y = rnd() * H;
-        if (this._inText(x, y, 0) && (rnd() < 0.6 || this._onGlyph(x, y, 12))) continue; // 글자 위에는 별을 줄인다
-        const big = rnd() < 0.12;
-        this.dust.push({
-          x, y,
-          size: flat ? (big ? 7 + rnd() * 2 : 4.5 + rnd() * 2) : (big ? 8 + rnd() * 7 : 4 + rnd() * 4.5),
-          base: flat ? 0.85 + rnd() * 0.15 : 0.45 + rnd() * 0.55,
-          amp: flat ? (rnd() < 0.15 ? 0.2 : 0.8 + rnd() * 0.2) : 0.45 + rnd() * 0.55,
-          k: flat ? harmonic(2, 15) : harmonic(1, 12),
-          ph: rnd() * TAU,
-          tint: pick(),
-        });
-      }
+      const add = (x, y, kind) => {
+        if (x < 0 || y < 0 || x > W || y > H) return;
+        if (!free(x, y, kind === 'bright' ? 26 : 12)) return;
+        if (kind === 'faint') {
+          this.dust.push({ x, y, size: 3.4 + rnd() * 2.4, base: 0.3 + rnd() * 0.4, amp: 0.3 + rnd() * 0.4, k: harmonic(2, 14), ph: rnd() * TAU, tint: pick() });
+        } else if (kind === 'mid') {
+          this.dust.push({ x, y, size: 5 + rnd() * 4, base: 0.55 + rnd() * 0.35, amp: 0.4 + rnd() * 0.45, k: harmonic(2, 12), ph: rnd() * TAU, tint: pick() });
+        } else {
+          this.dust.push({ x, y, size: 13 + rnd() * 11, base: 0.8 + rnd() * 0.2, amp: 0.35 + rnd() * 0.4, k: harmonic(1, 7), ph: rnd() * TAU, tint: pick() });
+        }
+      };
+      // 하늘 전체에 고르게
+      for (let i = 0; i < n; i++) add(rnd() * W, rnd() * H, 'faint');
+      for (let i = 0; i < n * 0.28; i++) add(rnd() * W, rnd() * H, 'mid');
+      for (let i = 0; i < n * 0.045; i++) add(rnd() * W, rnd() * H, 'bright');
 
-      this.sparkles = [];
-      if (o.sparkles !== false) {
-        const m = Math.round(n / (flat ? 2.2 : 11));
-        let tries = 0;
-        while (this.sparkles.length < m && tries < m * 20) {
-          tries++;
-          const x = 40 + rnd() * (W - 80), y = 40 + rnd() * (H - 80);
-          if (this._inText(x, y, flat ? 10 : 30) && (!flat || this._onGlyph(x, y, 24))) continue;
-          this.sparkles.push({
-            x, y,
-            size: flat ? 14 + rnd() * 8 : 26 + rnd() * 34,
-            k: flat ? harmonic(3, 10) : harmonic(1, 6),
-            ph: rnd() * TAU,
-            sharp: flat ? 1.6 + rnd() * 1.6 : 3 + rnd() * 4,
-            tint: pick(),
-          });
+      // 은하수: 글자 아래쪽을 비스듬히 지나가는 띠
+      if (o.milkyway !== false) {
+        const x0 = -W * 0.05, y0 = H * 1.05, x1 = W * 1.05, y1 = H * 0.6;
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        const ux = (x1 - x0) / len, uy = (y1 - y0) / len; // 띠 방향
+        const nx = -uy, ny = ux;                          // 띠 수직 방향
+        const bandW = H * 0.11;
+        const at = (t, off) => [x0 + ux * len * t + nx * off, y0 + uy * len * t + ny * off];
+        const bg = this.bgCanvas.getContext('2d');
+        bg.globalCompositeOperation = 'lighter';
+        // 은은한 빛 구름
+        const cloudCols = ['#8f86c9', '#6f7fc4', '#a98bc4', '#c8c2e8'];
+        for (let i = 0; i < 70; i++) {
+          const [x, y] = at(rnd(), gauss() * bandW * 0.6);
+          const r = bandW * (0.6 + rnd() * 1.4);
+          const hz = bg.createRadialGradient(x, y, 0, x, y, r);
+          hz.addColorStop(0, rgba(cloudCols[i % cloudCols.length], 0.035 + rnd() * 0.03));
+          hz.addColorStop(1, rgba(cloudCols[i % cloudCols.length], 0));
+          bg.fillStyle = hz;
+          bg.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+        // 띠 속의 아주 작은 별 가루 (고정)
+        for (let i = 0; i < n * 4.5; i++) {
+          const [x, y] = at(rnd(), gauss() * bandW * 0.7);
+          if (!free(x, y, 6)) continue;
+          bg.globalAlpha = 0.16 + rnd() * 0.34;
+          bg.fillStyle = tints[Math.floor(rnd() * tints.length)];
+          const r = 0.85 + rnd() * 0.8;
+          bg.beginPath(); bg.arc(x, y, r, 0, TAU); bg.fill();
+        }
+        bg.globalAlpha = 1;
+        // 어두운 먼지 띠 (은하수 특유의 갈라진 느낌)
+        bg.globalCompositeOperation = 'source-over';
+        for (let i = 0; i < 26; i++) {
+          const [x, y] = at(0.1 + rnd() * 0.85, gauss() * bandW * 0.18);
+          const r = bandW * (0.25 + rnd() * 0.45);
+          const dk = bg.createRadialGradient(x, y, 0, x, y, r);
+          dk.addColorStop(0, 'rgba(0,0,0,0.18)');
+          dk.addColorStop(1, 'rgba(0,0,0,0)');
+          bg.fillStyle = dk;
+          bg.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+        // 띠를 따라 반짝이는 별 추가
+        for (let i = 0; i < n * 0.6; i++) {
+          const [x, y] = at(rnd(), gauss() * bandW * 0.6);
+          add(x, y, rnd() < 0.85 ? 'faint' : 'mid');
         }
       }
 
+      // 별똥별: 가늘고 짧고 흐리게, 글자 영역은 피해서
       this.shooting = [];
       if (o.shooting) {
-        const count = 3;
+        const b = this.textBox, pad = 50;
+        const hits = (x, y) => x < 0 || y < 0 || x > W || y > H ||
+          (x > b.x0 - pad && x < b.x1 + pad && y > b.y0 - pad && y < b.y1 + pad);
+        const count = 2;
         for (let i = 0; i < count; i++) {
-          const dur = 1.1 + rnd() * 0.6;
+          const dur = 0.6 + rnd() * 0.35;
           const slot = LOOP / count;
-          const t0 = i * slot + 2 + rnd() * (slot - dur - 3);
-          const fromLeft = rnd() < 0.5;
-          const ang = (fromLeft ? 0.42 : Math.PI - 0.42) + (rnd() - 0.5) * 0.25;
-          // 글자를 가로지르지 않도록 위쪽 하늘에서 출발
-          const y = H * (0.04 + rnd() * 0.16);
-          const x = fromLeft ? W * (0.05 + rnd() * 0.35) : W * (0.6 + rnd() * 0.35);
-          this.shooting.push({ t0, dur, x, y, ang, len: 330 + rnd() * 180, dist: 520 + rnd() * 260 });
+          const t0 = i * slot + 3 + rnd() * (slot - dur - 5);
+          for (let tries = 0; tries < 80; tries++) {
+            const fromLeft = rnd() < 0.5;
+            const ang = (fromLeft ? 0.35 : Math.PI - 0.35) + (rnd() - 0.5) * 0.3;
+            const x = W * (0.05 + rnd() * 0.9), y = H * (0.03 + rnd() * 0.94);
+            const dist = 180 + rnd() * 140, len = 80 + rnd() * 70;
+            let ok = true;
+            for (let k = 0; k <= 10 && ok; k++) {
+              const d = (dist * k) / 10;
+              const hx = x + Math.cos(ang) * d, hy = y + Math.sin(ang) * d;
+              if (hits(hx, hy) || hits(hx - Math.cos(ang) * len, hy - Math.sin(ang) * len)) ok = false;
+            }
+            if (ok) { this.shooting.push({ t0, dur, x, y, ang, len, dist }); break; }
+          }
         }
       }
     }
@@ -393,49 +371,42 @@
       const textFade = intro ? smoothstep(1.2, 4.2, t) : 1;
 
       g.globalCompositeOperation = 'source-over';
-      g.globalAlpha = 1;
+      g.globalAlpha = starFade;
+      if (starFade < 1) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }
       g.drawImage(this.bgCanvas, 0, 0);
 
-      g.globalCompositeOperation = this.flat ? 'source-over' : 'lighter';
-      const pulse = this.flat ? 0.12 : 0.3;
+      g.globalCompositeOperation = 'lighter';
       const w = TAU / LOOP;
       for (const s of this.dust) {
-        const tw = 0.5 + 0.5 * Math.sin(w * s.k * lt + s.ph);
+        // 두 파형을 섞어 실제 별처럼 불규칙하게 깜빡임
+        const tw = 0.5 + 0.35 * Math.sin(w * s.k * lt + s.ph) + 0.15 * Math.sin(w * (s.k * 3 + 1) * lt + s.ph * 1.7);
         const a = s.base * (1 - s.amp + s.amp * tw) * starFade;
         if (a < 0.02) continue;
-        g.globalAlpha = a;
-        const sz = s.size * (1 - pulse / 2 + pulse * tw);
+        g.globalAlpha = Math.min(1, a);
+        const sz = s.size * (0.85 + 0.3 * tw);
         g.drawImage(this.glowSprites[s.tint], s.x - sz / 2, s.y - sz / 2, sz, sz);
-      }
-      for (const s of this.sparkles) {
-        const v = 0.5 + 0.5 * Math.sin(w * s.k * lt + s.ph);
-        const a = Math.pow(v, s.sharp) * starFade;
-        if (a < 0.02) continue;
-        g.globalAlpha = a;
-        const sz = this.flat ? s.size * (0.45 + 0.75 * v) : s.size * (0.55 + 0.6 * v);
-        g.drawImage(this.sparkleSprites[s.tint], s.x - sz / 2, s.y - sz / 2, sz, sz);
       }
       for (const m of this.shooting) {
         const p = (lt - m.t0) / m.dur;
         if (p < 0 || p > 1) continue;
-        const env = Math.sin(Math.PI * p) * starFade;
+        const env = Math.sin(Math.PI * p) * starFade * 0.6;
         const hx = m.x + Math.cos(m.ang) * m.dist * p;
         const hy = m.y + Math.sin(m.ang) * m.dist * p;
-        const tl = m.len * (0.4 + 0.6 * Math.sin(Math.PI * Math.min(1, p * 1.4)));
+        const tl = m.len * (0.3 + 0.7 * Math.sin(Math.PI * Math.min(1, p * 1.3)));
         const tx = hx - Math.cos(m.ang) * tl;
         const ty = hy - Math.sin(m.ang) * tl;
         const lg = g.createLinearGradient(tx, ty, hx, hy);
         lg.addColorStop(0, 'rgba(255,255,255,0)');
-        lg.addColorStop(1, 'rgba(255,255,255,0.9)');
+        lg.addColorStop(1, 'rgba(255,255,255,0.8)');
         g.globalAlpha = env;
         g.strokeStyle = lg;
-        g.lineWidth = 2.4;
+        g.lineWidth = 1.3;
         g.lineCap = 'round';
         g.beginPath();
         g.moveTo(tx, ty);
         g.lineTo(hx, hy);
         g.stroke();
-        g.drawImage(this.glowSprites['#ffffff'], hx - 14, hy - 14, 28, 28);
+        g.drawImage(this.glowSprites['#ffffff'], hx - 4, hy - 4, 8, 8);
       }
 
       g.globalCompositeOperation = 'source-over';

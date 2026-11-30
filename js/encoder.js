@@ -18,11 +18,12 @@
   async function pickConfig(bitrate) {
     const codecs = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.640032'];
     const prefs = ['no-preference', 'prefer-software'];
-    for (const hardwareAcceleration of prefs) {
+    // 고정 비트레이트를 우선: 검은 배경이 많아도 비트를 충분히 써서 희미한 별이 뭉개지지 않는다
+    for (const bitrateMode of ['constant', 'variable']) for (const hardwareAcceleration of prefs) {
       for (const codec of codecs) {
         const cfg = {
           codec, width: W, height: H, bitrate, framerate: FPS,
-          bitrateMode: 'variable', latencyMode: 'quality', hardwareAcceleration,
+          bitrateMode, latencyMode: 'quality', hardwareAcceleration,
           avc: { format: 'avc' },
         };
         try {
