@@ -4,7 +4,7 @@
   const { Scene, loadFonts, LOOP, BACKGROUNDS } = window.StarScene;
   const Enc = window.StarEncoder;
   const $ = (id) => document.getElementById(id);
-  const STORE_KEY = 'starWeddingScreen.v9';
+  const STORE_KEY = 'starWeddingScreen.v10';
 
   const COLORS = [
     { id: 'lavender', label: '라벤더 핑크', text: '#f3d5f5', glow: '#e3a6ea' },
@@ -12,6 +12,15 @@
     { id: 'white',    label: '화이트',      text: '#ffffff', glow: '#a9c4ff' },
     { id: 'rose',     label: '로즈 블러쉬', text: '#ffdbe3', glow: '#ff8fab' },
     { id: 'ice',      label: '아이스 블루', text: '#e4f0ff', glow: '#7fb0ff' },
+  ];
+
+  const STAR_COLORS = [
+    { id: 'natural',  label: '자연스러운 흰색', c: '#ffffff' },
+    { id: 'text',     label: '글자색과 같게',  c: null },
+    { id: 'lavender', label: '라벤더',        c: '#e3d2ff' },
+    { id: 'pink',     label: '핑크',          c: '#ffd3ea' },
+    { id: 'gold',     label: '골드',          c: '#ffe2a8' },
+    { id: 'blue',     label: '블루',          c: '#cddfff' },
   ];
 
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -29,7 +38,8 @@
   const DEFAULTS = {
     groom: '', bride: '', autoCap: true, date: '', dateFormat: 'us',
     topText: 'The Wedding of', connector: 'and', extraText: '',
-    color: 'lavender', customColor: '#f3d5f5',
+    color: 'lavender', customColor: '#f3d5f5', showDate: true,
+    starColor: 'natural', customStarColor: '#ffffff',
     scriptFont: 'Parisienne', nameFont: 'Bellefair', dateFont: '',
     textScale: 1, letterSpacing: 0.08, textY: 0.37, glow: 0, background: 'plain', density: 1,
     shooting: 2, intro: true, seed: 1,
@@ -81,11 +91,31 @@
     custom.querySelector('input').addEventListener('input', (e) => {
       state.customColor = e.target.value; state.color = 'custom'; syncSwatches(); onChange();
     });
+
+    const ss = $('starSwatches');
+    for (const c of STAR_COLORS) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'swatch'; b.dataset.star = c.id;
+      const dot = c.c ? `background:${c.c};box-shadow:0 0 8px ${c.c}` : 'background:linear-gradient(135deg,#f3d5f5,#ffffff)';
+      b.innerHTML = `<i style="${dot}"></i>${c.label}`;
+      b.addEventListener('click', () => { state.starColor = c.id; syncSwatches(); onChange(); });
+      ss.appendChild(b);
+    }
+    const sc = document.createElement('label');
+    sc.className = 'swatch'; sc.dataset.star = 'custom';
+    sc.innerHTML = '<input type="color" id="customStarColor" aria-label="별 색 직접 고르기"> 직접';
+    ss.appendChild(sc);
+    sc.querySelector('input').addEventListener('input', (e) => {
+      state.customStarColor = e.target.value; state.starColor = 'custom'; syncSwatches(); onChange();
+    });
   }
 
   function syncSwatches() {
-    document.querySelectorAll('.swatch').forEach((el) => {
+    document.querySelectorAll('#swatches .swatch').forEach((el) => {
       el.setAttribute('aria-pressed', String(el.dataset.color === state.color));
+    });
+    document.querySelectorAll('#starSwatches .swatch').forEach((el) => {
+      el.setAttribute('aria-pressed', String(el.dataset.star === state.starColor));
     });
   }
 
@@ -137,13 +167,14 @@
   // ---------- 상태 <-> 폼 ----------
   const FIELDS = ['groom', 'bride', 'date', 'dateFormat', 'topText', 'connector', 'extraText', 'scriptFont', 'nameFont', 'dateFont',
     'textScale', 'letterSpacing', 'textY', 'glow', 'background', 'density', 'shooting', 'duration', 'customDur', 'quality'];
-  const CHECKS = ['autoCap', 'intro'];
+  const CHECKS = ['autoCap', 'intro', 'showDate'];
 
   function writeForm() {
     for (const f of FIELDS) $(f).value = state[f];
     if (!$('duration').value) $('duration').value = '10';
     for (const c of CHECKS) $(c).checked = !!state[c];
     $('customColor').value = state.customColor;
+    $('customStarColor').value = state.customStarColor;
     syncDateSelects();
     refreshDateFormats();
     $('dateFormat').value = state.dateFormat;
@@ -166,6 +197,7 @@
     $('textScaleOut').textContent = `${Math.round(Number($('textScale').value) * 100)}%`;
     $('textYOut').textContent = `${Math.round(Number($('textY').value) * 100)}%`;
     $('letterSpacingOut').textContent = `${Math.round(Number($('letterSpacing').value) * 100)}`;
+    $('date3').classList.toggle('off', !$('showDate').checked);
     $('densityOut').textContent = `${Math.round(Number($('density').value) * 100)}%`;
     const sh = Number($('shooting').value);
     $('shootingOut').textContent = sh === 0 ? '끔' : `30초에 ${sh}번`;
@@ -240,7 +272,7 @@
       bride: fix(state.bride) || 'Bride',
       topText: state.topText.trim(),
       connector: state.connector,
-      dateText: d ? fmt.f(d) : '',
+      dateText: state.showDate && d ? fmt.f(d) : '',
       extraText: state.extraText.trim(),
       scriptFont: state.scriptFont,
       topScale: 0.72,
@@ -249,6 +281,11 @@
       dateFont: state.dateFont || state.nameFont,
       dateWeight: weightOf(state.dateFont || state.nameFont),
       textColor: color.text,
+      // null = 자연스러운 흰빛 별
+      starColor: state.starColor === 'natural' ? null
+        : state.starColor === 'text' ? color.text
+        : state.starColor === 'custom' ? state.customStarColor
+        : (STAR_COLORS.find((c) => c.id === state.starColor) || {}).c || null,
       glowColor: color.glow,
       glow: state.glow,
       textScale: state.textScale,

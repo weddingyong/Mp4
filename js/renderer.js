@@ -257,9 +257,17 @@
       const o = this.o;
       const rnd = mulberry32((o.seed || 1) * 104729 + 7);
       // 실제 별빛 색: 대부분 흰색, 일부 푸른빛/따뜻한빛
-      const tints = ['#ffffff', '#ffffff', '#ffffff', '#eef3ff', '#dfe8ff', '#fff4e6', '#f6ecff'];
+      const mix = (x, y, k) => {
+        const A = hexToRgb(x), B = hexToRgb(y);
+        const h = (v) => Math.round(v).toString(16).padStart(2, '0');
+        return '#' + h(A.r + (B.r - A.r) * k) + h(A.g + (B.g - A.g) * k) + h(A.b + (B.b - A.b) * k);
+      };
+      const sc = o.starColor;
+      const tints = sc
+        ? [sc, sc, mix(sc, '#ffffff', 0.25), mix(sc, '#ffffff', 0.5), '#ffffff']
+        : ['#ffffff', '#ffffff', '#ffffff', '#eef3ff', '#dfe8ff', '#fff4e6', '#f6ecff'];
       this.glowSprites = {};
-      for (const t of tints) {
+      for (const t of [...tints, '#ffffff']) {
         if (!this.glowSprites[t]) this.glowSprites[t] = makeGlowSprite(t);
       }
       const pick = () => tints[Math.floor(rnd() * tints.length)];

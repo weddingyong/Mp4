@@ -55,8 +55,11 @@
       </label>
       <p class="warn" id="nameWarn" hidden>영문 필기체·세리프 폰트에는 한글이 없어서 모양이 어색할 수 있어요. 영문으로 입력해 주세요.</p>
       <div class="field">
-        <span class="field-label">예식 날짜</span>
-        <div class="date3">
+        <div class="row between">
+          <span class="field-label">예식 날짜</span>
+          <label class="check toggle"><input type="checkbox" id="showDate" checked> 영상에 날짜 표시</label>
+        </div>
+        <div class="date3" id="date3">
           <select id="dateY" aria-label="년"></select>
           <select id="dateM" aria-label="월"></select>
           <select id="dateD" aria-label="일"></select>
@@ -108,6 +111,17 @@
         </div>
         <input type="hidden" id="connector" value="and">
       </div>
+      <div class="field">
+        <span class="field-label">글자 색</span>
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <div class="field">
+        <span class="field-label">별 색</span>
+        <div class="swatches" id="starSwatches"></div>
+      </div>
+      <label><span>글자 크기 <output id="textScaleOut"></output></span>
+        <input type="range" id="textScale" min="0.6" max="1.5" step="0.05" value="1">
+      </label>
       <label><span>별 양 <output id="densityOut"></output></span>
         <input type="range" id="density" min="0.3" max="2" step="0.1" value="1">
       </label>
@@ -196,11 +210,6 @@
         <input type="text" id="extraText" placeholder="예) 2:00 PM · Grand Ballroom" spellcheck="false">
       </label>
 
-      <div class="field">
-        <span class="field-label">글씨 색</span>
-        <div class="swatches" id="swatches"></div>
-      </div>
-
       <div class="grid2">
         <label>날짜·추가 문구 폰트
           <select id="dateFont">
@@ -218,9 +227,6 @@
       </div>
 
       <div class="grid2">
-        <label><span>글자 크기 <output id="textScaleOut"></output></span>
-          <input type="range" id="textScale" min="0.7" max="1.35" step="0.05" value="1">
-        </label>
         <label><span>세로 위치 <output id="textYOut"></output></span>
           <input type="range" id="textY" min="0.25" max="0.62" step="0.01" value="0.37">
         </label>
