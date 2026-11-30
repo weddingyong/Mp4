@@ -386,8 +386,9 @@
       }
 
       g.globalCompositeOperation = 'source-over';
-      if (textFade > 0) {
-        g.globalAlpha = textFade;
+      const textAlpha = textFade * (this.o.textOpacity == null ? 1 : this.o.textOpacity);
+      if (textAlpha > 0) {
+        g.globalAlpha = textAlpha;
         g.drawImage(this.textCanvas, 0, 0);
       }
       g.globalAlpha = 1;

@@ -41,7 +41,7 @@
     color: 'lavender', customColor: '#f3d5f5', showDate: true,
     starColor: 'natural', customStarColor: '#ffffff',
     scriptFont: 'Parisienne', nameFont: 'Bellefair', dateFont: '',
-    textScale: 1, topSize: 1, nameSize: 1, dateSize: 1, connY: 0, letterSpacing: 0.08, textY: 0.37, glow: 0, background: 'plain', density: 1,
+    textScale: 1, topSize: 1, nameSize: 1, dateSize: 1, connY: 0, textAlpha: 0, letterSpacing: 0.08, textY: 0.37, glow: 0, background: 'plain', density: 1,
     shooting: 2, intro: true, seed: 1,
     duration: '10', customDur: 10, quality: '8000000',
   };
@@ -166,7 +166,7 @@
 
   // ---------- 상태 <-> 폼 ----------
   const FIELDS = ['groom', 'bride', 'date', 'dateFormat', 'topText', 'connector', 'extraText', 'scriptFont', 'nameFont', 'dateFont',
-    'textScale', 'topSize', 'nameSize', 'dateSize', 'connY', 'letterSpacing', 'textY', 'glow', 'background', 'density', 'shooting', 'duration', 'customDur', 'quality'];
+    'textScale', 'topSize', 'nameSize', 'dateSize', 'connY', 'textAlpha', 'letterSpacing', 'textY', 'glow', 'background', 'density', 'shooting', 'duration', 'customDur', 'quality'];
   const CHECKS = ['autoCap', 'intro', 'showDate'];
 
   function writeForm() {
@@ -188,6 +188,7 @@
     state.textScale = Number(state.textScale) || 1;
     for (const k of ['topSize', 'nameSize', 'dateSize']) state[k] = Number(state[k]) || 1;
     state.connY = Number(state.connY) || 0;
+    state.textAlpha = Number(state.textAlpha) || 0;
     state.letterSpacing = Number(state.letterSpacing);
     state.textY = Number(state.textY);
     state.glow = Number(state.glow);
@@ -196,6 +197,8 @@
   }
 
   function updateOutputs() {
+    const ta = Number($('textAlpha').value);
+    $('textAlphaOut').textContent = ta < 0.01 ? '선명' : `${Math.round(ta * 100)}%`;
     const cy = Number($('connY').value);
     $('connYOut').textContent = Math.abs(cy) < 0.01 ? '가운데' : `${cy > 0 ? '아래' : '위'} ${Math.round(Math.abs(cy) * 10)}`;
     for (const k of ['topSize', 'nameSize', 'dateSize']) $(k + 'Out').textContent = `${Math.round(Number($(k).value) * 100)}%`;
@@ -297,6 +300,7 @@
       nameSize: state.nameSize,
       dateSize: state.dateSize,
       connY: state.connY,
+      textOpacity: 1 - state.textAlpha,
       letterSpacing: state.letterSpacing,
       textY: state.textY,
       background: state.background,
