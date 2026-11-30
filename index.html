@@ -7,7 +7,7 @@
 <meta name="description" content="신랑·신부 이름과 날짜만 입력하면 LED 스크린용 별빛 반짝이 웨딩 영상(1920×1080 MP4)을 만들어 줍니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Great+Vibes&family=Italianno&family=Parisienne&family=Pinyon+Script&family=Bellefair&family=Gilda+Display&family=Bodoni+Moda:wght@400;500;600&family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600&family=EB+Garamond:wght@400;500;600&family=Marcellus&family=Playfair+Display:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Sacramento&family=Dancing+Script:wght@400;500&family=Satisfy&family=Allura&family=Great+Vibes&family=Italianno&family=Parisienne&family=Pinyon+Script&family=Bellefair&family=Gilda+Display&family=Bodoni+Moda:wght@400;500;600&family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=EB+Garamond:wght@400;500;600&family=Marcellus&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -17,7 +17,8 @@
     <div>
       <h1>별빛 웨딩 스크린</h1>
       <p>이름과 날짜만 넣으면 LED 스크린용 별빛 영상(1920×1080 MP4)이 만들어져요.</p>
-      <p class="credit">저작권은 없으니 마음껏 사용하세요 :)</p>
+      <p class="credit">💻 PC(크롬·엣지)에 최적화되어 있어요.</p>
+      <p class="credit">저작권은 없으니 마음껏 사용하세요 :)<br>사회자 이용진 (<a href="https://instagram.com/wedding_yong" target="_blank" rel="noopener">@WEDDING_YONG</a>)</p>
     </div>
   </div>
 </header>
@@ -32,13 +33,14 @@
     <div class="preview-wrap">
       <canvas id="preview" width="1920" height="1080" aria-label="영상 미리보기"></canvas>
     </div>
-    <div class="preview-bar">
-      <span class="muted">미리보기</span>
-      <div class="btns">
-        <button type="button" class="ghost" id="btnReplay">처음부터 재생</button>
-        <button type="button" class="ghost" id="btnFullscreen">전체화면</button>
-      </div>
+    <div class="player">
+      <button type="button" class="pbtn" id="btnReplay" title="처음으로" aria-label="처음으로">⏮</button>
+      <button type="button" class="pbtn" id="btnPlay" title="재생/일시정지" aria-label="일시정지">⏸</button>
+      <input type="range" id="seek" min="0" max="30" step="0.1" value="0" aria-label="재생 위치">
+      <span class="ptime" id="ptime">0:00 / 0:30</span>
+      <button type="button" class="pbtn wide" id="btnFullscreen">전체화면</button>
     </div>
+    <p class="muted small ploop">미리보기는 30초 구간이에요. 실제 영상은 이 구간이 끊김 없이 반복돼요.</p>
 
   </section>
 
@@ -64,16 +66,21 @@
     </div>
 
     <div class="card step">
-      <div class="step-head"><span class="num deco">✎</span><h2>꾸미기 <span class="muted small">(안 바꿔도 돼요)</span></h2></div>
-      <div class="grid2">
-        <label><span>필기체 폰트 <span class="muted small">(윗줄·and)</span></span>
+      <div class="step-head"><span class="num deco">✎</span><h2>꾸미기</h2></div>
+      <div class="fonts2">
+        <label><span>윗줄 폰트 <span class="muted small">(The Wedding of · and)</span></span>
           <select id="scriptFont">
-            <option>Parisienne</option>
-            <option>Great Vibes</option>
-            <option>Pinyon Script</option>
-            <option>Alex Brush</option>
-            <option>Allura</option>
-            <option>Italianno</option>
+            <option value="Parisienne">Parisienne · 기본 필기체</option>
+            <option value="Cormorant Garamond|italic">Cormorant 이탤릭 · 가장 깔끔</option>
+            <option value="Playfair Display|italic">Playfair 이탤릭 · 깔끔·클래식</option>
+            <option value="Sacramento">Sacramento · 가는 손글씨</option>
+            <option value="Dancing Script">Dancing Script · 또박또박 손글씨</option>
+            <option value="Satisfy">Satisfy · 부드러운 손글씨</option>
+            <option value="Great Vibes">Great Vibes · 화려한 필기체</option>
+            <option value="Pinyon Script">Pinyon Script · 격식 있는 필기체</option>
+            <option value="Allura">Allura</option>
+            <option value="Alex Brush">Alex Brush</option>
+            <option value="Italianno">Italianno</option>
           </select>
         </label>
         <label>이름 폰트
@@ -91,13 +98,25 @@
           </select>
         </label>
       </div>
+      <div class="field">
+        <span class="field-label">이름 사이 연결어</span>
+        <div class="seg seg4" id="connectorSeg" role="radiogroup" aria-label="이름 사이 연결어">
+          <button type="button" data-v="and">and</button>
+          <button type="button" data-v="&amp;">&amp;</button>
+          <button type="button" data-v="with">with</button>
+          <button type="button" data-v="">비우기</button>
+        </div>
+        <input type="hidden" id="connector" value="and">
+      </div>
       <label><span>별 양 <output id="densityOut"></output></span>
         <input type="range" id="density" min="0.3" max="2" step="0.1" value="1">
       </label>
       <label><span>자간 (글자 사이 간격) <output id="letterSpacingOut"></output></span>
         <input type="range" id="letterSpacing" min="0" max="0.3" step="0.01" value="0.08">
       </label>
-      <label class="check"><input type="checkbox" id="shooting" checked> 별똥별 (가끔 작게 지나가요)</label>
+      <label><span>별똥별 <output id="shootingOut"></output></span>
+        <input type="range" id="shooting" min="0" max="6" step="1" value="2">
+      </label>
       <label class="check"><input type="checkbox" id="intro" checked> 글자 페이드인 (영상 시작 때 서서히 나타나요)</label>
     </div>
 
@@ -171,14 +190,6 @@
             <option value="Welcome to the Wedding of">
             <option value="Together Forever">
           </datalist>
-        </label>
-        <label>이름 사이 연결어
-          <select id="connector">
-            <option value="and" selected>and</option>
-            <option value="&amp;">&amp;</option>
-            <option value="with">with</option>
-            <option value="">(없음)</option>
-          </select>
         </label>
       </div>
       <label><span>아랫줄 추가 문구 <span class="muted">(선택 · 예: 시간, 장소)</span></span>

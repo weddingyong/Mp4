@@ -4,7 +4,7 @@
   const { Scene, loadFonts, LOOP, BACKGROUNDS } = window.StarScene;
   const Enc = window.StarEncoder;
   const $ = (id) => document.getElementById(id);
-  const STORE_KEY = 'starWeddingScreen.v8';
+  const STORE_KEY = 'starWeddingScreen.v9';
 
   const COLORS = [
     { id: 'lavender', label: '라벤더 핑크', text: '#f3d5f5', glow: '#e3a6ea' },
@@ -32,7 +32,7 @@
     color: 'lavender', customColor: '#f3d5f5',
     scriptFont: 'Parisienne', nameFont: 'Bellefair', dateFont: '',
     textScale: 1, letterSpacing: 0.08, textY: 0.37, glow: 0, background: 'plain', density: 1,
-    shooting: true, intro: true, seed: 1,
+    shooting: 2, intro: true, seed: 1,
     duration: '10', customDur: 10, quality: '8000000',
   };
 
@@ -46,7 +46,12 @@
   let exportUrl = null;
   let sampleBps = null;
   let sampleQuality = null; // 샘플로 잰 실제 초당 용량(바이트)
-  let previewStart = performance.now();
+  // 미리보기 재생 상태
+  let previewT = 0;        // 처음부터 흐른 시간(초)
+  let playing = true;
+  let lastNow = null;
+  let seeking = false;
+  const restartPreview = () => { previewT = 0; lastNow = null; };
 
   // ---------- 초기 UI 구성 ----------
   function todayISO() {
@@ -131,8 +136,8 @@
 
   // ---------- 상태 <-> 폼 ----------
   const FIELDS = ['groom', 'bride', 'date', 'dateFormat', 'topText', 'connector', 'extraText', 'scriptFont', 'nameFont', 'dateFont',
-    'textScale', 'letterSpacing', 'textY', 'glow', 'background', 'density', 'duration', 'customDur', 'quality'];
-  const CHECKS = ['autoCap', 'shooting', 'intro'];
+    'textScale', 'letterSpacing', 'textY', 'glow', 'background', 'density', 'shooting', 'duration', 'customDur', 'quality'];
+  const CHECKS = ['autoCap', 'intro'];
 
   function writeForm() {
     for (const f of FIELDS) $(f).value = state[f];
@@ -154,6 +159,7 @@
     state.textY = Number(state.textY);
     state.glow = Number(state.glow);
     state.density = Number(state.density) || 1;
+    state.shooting = Number(state.shooting) || 0;
   }
 
   function updateOutputs() {
@@ -161,6 +167,9 @@
     $('textYOut').textContent = `${Math.round(Number($('textY').value) * 100)}%`;
     $('letterSpacingOut').textContent = `${Math.round(Number($('letterSpacing').value) * 100)}`;
     $('densityOut').textContent = `${Math.round(Number($('density').value) * 100)}%`;
+    const sh = Number($('shooting').value);
+    $('shootingOut').textContent = sh === 0 ? '끔' : `30초에 ${sh}번`;
+    document.querySelectorAll('#connectorSeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === $('connector').value)));
     document.querySelectorAll('#qualitySeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === $('quality').value)));
     renderSizeTable();
     $('glowOut').textContent = `${Math.round(Number($('glow').value) * 100)}%`;
@@ -247,7 +256,7 @@
       textY: state.textY,
       background: state.background,
       density: Number(state.density) || 1,
-      shooting: state.shooting,
+      shooting: Number(state.shooting) || 0,
       seed: state.seed,
     };
   }
@@ -311,13 +320,26 @@
   }
 
   const pctx = $('preview').getContext('2d', { alpha: false });
+  function fmtClock(sec) {
+    const v = Math.floor(sec);
+    return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
+  }
   function frame(now) {
+    if (lastNow !== null && playing && !seeking && !busy) previewT += (now - lastNow) / 1000;
+    lastNow = now;
     if (scene && !busy) {
-      const t = (now - previewStart) / 1000;
-      const intro = state.intro && t < LOOP;
-      scene.draw(pctx, t, intro);
+      // 첫 30초 구간에서만 글자 페이드인을 보여준다
+      scene.draw(pctx, previewT, state.intro && previewT < LOOP);
     }
+    const loopT = previewT % LOOP;
+    if (!seeking) $('seek').value = loopT.toFixed(1);
+    $('ptime').textContent = `${fmtClock(loopT)} / ${fmtClock(LOOP)}`;
     requestAnimationFrame(frame);
+  }
+  function setPlaying(v) {
+    playing = v;
+    $('btnPlay').textContent = v ? '⏸' : '▶';
+    $('btnPlay').setAttribute('aria-label', v ? '일시정지' : '재생');
   }
 
   // ---------- 진행 표시 ----------
@@ -402,7 +424,7 @@
     } finally {
       $('btnSampleCancel').hidden = true;
       setBusy(false);
-      previewStart = performance.now();
+      restartPreview();
     }
   }
 
@@ -483,7 +505,7 @@
     } finally {
       $('btnExportCancel').hidden = true;
       setBusy(false);
-      previewStart = performance.now();
+      restartPreview();
     }
   }
 
@@ -494,9 +516,23 @@
       el.addEventListener('input', onChange);
       el.addEventListener('change', onChange);
     }
-    $('btnReplay').addEventListener('click', () => { previewStart = performance.now(); });
+    $('btnReplay').addEventListener('click', () => { restartPreview(); setPlaying(true); });
+    $('btnPlay').addEventListener('click', () => setPlaying(!playing));
+    const seek = $('seek');
+    seek.addEventListener('pointerdown', () => { seeking = true; });
+    seek.addEventListener('input', () => {
+      seeking = true;
+      previewT = Number(seek.value); // 첫 구간 기준으로 이동 (페이드인도 확인 가능)
+    });
+    const endSeek = () => { seeking = false; lastNow = null; };
+    seek.addEventListener('change', endSeek);
+    seek.addEventListener('pointerup', endSeek);
+    document.querySelectorAll('#connectorSeg button').forEach((b) => b.addEventListener('click', () => {
+      if (busy) return;
+      $('connector').value = b.dataset.v; onChange();
+    }));
     $('btnFullscreen').addEventListener('click', () => {
-      previewStart = performance.now();
+      restartPreview(); setPlaying(true);
       const c = $('preview');
       (c.requestFullscreen || c.webkitRequestFullscreen).call(c);
     });
@@ -537,7 +573,7 @@
     bind();
     onChange();
     await rebuildScene();
-    previewStart = performance.now();
+    restartPreview();
     requestAnimationFrame(frame);
     // 폰트가 늦게 도착하면 다시 그린다
     document.fonts.addEventListener('loadingdone', () => { sceneKey = ''; rebuildScene(); });

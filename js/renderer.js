@@ -65,6 +65,12 @@
     return c;
   }
 
+  // "Family|italic" 형식이면 이탤릭으로
+  function fontStr(size, family, weight) {
+    const [fam, style] = String(family).split('|');
+    return `${style === 'italic' ? 'italic ' : ''}${weight || 400} ${Math.round(size)}px "${fam}"`;
+  }
+
   class Scene {
     /**
      * @param {object} o 설정값
@@ -118,7 +124,7 @@
     }
 
     _font(size, family, weight) {
-      return `${weight || 400} ${Math.round(size)}px "${family}"`;
+      return fontStr(size, family, weight);
     }
 
     _glowText(g, text, x, y, font, align) {
@@ -175,8 +181,9 @@
           this._glowText(g, o.topText, cx, by, this._font(118 * s * (o.topScale || 1), o.scriptFont, 400), 'center');
         } else if (ln.kind === 'names') {
           let nameSize = 100 * s;
-          let connSize = 58 * s;
           const conn = o.connector || '';
+          // '&' 같은 기호는 글자보다 작아 보여서 크게
+          let connSize = (conn === '&' ? 78 : 58) * s;
           const ls = o.letterSpacing == null ? 0.08 : o.letterSpacing; // em 단위 자간
           const setLS = () => { g.letterSpacing = `${(ls * nameSize).toFixed(1)}px`; };
           const measure = () => {
@@ -188,8 +195,8 @@
             g.font = this._font(connSize, o.scriptFont, 400);
             const cw = conn ? g.measureText(conn).width : 0;
             const gap = conn ? nameSize * 1.1 : nameSize * 0.7;
-            // 'and' 를 화면 가운데 두고 두 이름을 양옆으로 벌린다 (원본 배치)
-            return { gw, bw, cw, gap, total: 2 * Math.max(gw, bw) + cw + gap * 2 };
+            // 이름 + and + 이름 묶음 전체를 가운데 정렬 (이름 길이가 달라도 균형 있게)
+            return { gw, bw, cw, gap, total: gw + bw + cw + gap * 2 };
           };
           let m = measure();
           const maxW = W * 0.92;
@@ -198,14 +205,15 @@
             nameSize *= k; connSize *= k;
             m = measure();
           }
-          const half = m.cw / 2 + m.gap;
           const trail = ls * nameSize; // 마지막 글자 뒤에 붙는 자간 보정
+          const left = cx - (m.total - trail * 2) / 2;
+          const connX = left + m.gw - trail + m.gap + m.cw / 2;
           setLS();
-          this._glowText(g, o.groom, cx - half + trail, by, this._font(nameSize, o.nameFont, nameWeight), 'right');
-          this._glowText(g, o.bride, cx + half, by, this._font(nameSize, o.nameFont, nameWeight), 'left');
+          this._glowText(g, o.groom, left, by, this._font(nameSize, o.nameFont, nameWeight), 'left');
+          this._glowText(g, o.bride, connX + m.cw / 2 + m.gap, by, this._font(nameSize, o.nameFont, nameWeight), 'left');
           g.letterSpacing = '0px';
           if (conn) {
-            this._glowText(g, conn, cx, by + nameSize * 0.2, this._font(connSize, o.scriptFont, 400), 'center');
+            this._glowText(g, conn, connX, by + nameSize * 0.2, this._font(connSize, o.scriptFont, 400), 'center');
           }
         } else if (ln.kind === 'date') {
           const dls = 2 * s + (o.letterSpacing == null ? 0.08 : o.letterSpacing) * 62 * s;
@@ -280,15 +288,15 @@
 
       // 별똥별: 가늘고 짧고 흐리게, 글자 영역은 피해서
       this.shooting = [];
-      if (o.shooting) {
+      const count = o.shooting === true ? 2 : Math.max(0, Math.min(6, Math.round(Number(o.shooting) || 0)));
+      if (count > 0) {
         const b = this.textBox, pad = 50;
         const hits = (x, y) => x < 0 || y < 0 || x > W || y > H ||
           (x > b.x0 - pad && x < b.x1 + pad && y > b.y0 - pad && y < b.y1 + pad);
-        const count = 2;
         for (let i = 0; i < count; i++) {
           const dur = 0.6 + rnd() * 0.35;
           const slot = LOOP / count;
-          const t0 = i * slot + 3 + rnd() * (slot - dur - 5);
+          const t0 = i * slot + 0.8 + rnd() * Math.max(0, slot - dur - 1.6);
           for (let tries = 0; tries < 80; tries++) {
             const fromLeft = rnd() < 0.5;
             const ang = (fromLeft ? 0.35 : Math.PI - 0.35) + (rnd() - 0.5) * 0.3;
@@ -368,9 +376,9 @@
   async function loadFonts(o) {
     const sample = `${o.topText || ''}${o.groom}${o.bride}${o.connector || ''}${o.dateText || ''}${o.extraText || ''}AaBb0123`;
     const reqs = [
-      `400 100px "${o.scriptFont}"`,
-      `${o.nameWeight || 500} 100px "${o.nameFont}"`,
-      `${o.dateWeight || 500} 100px "${o.dateFont || o.nameFont}"`,
+      fontStr(100, o.scriptFont, 400),
+      fontStr(100, o.nameFont, o.nameWeight || 500),
+      fontStr(100, o.dateFont || o.nameFont, o.dateWeight || 500),
     ];
     await Promise.all(reqs.map((f) => document.fonts.load(f, sample).catch(() => null)));
     await document.fonts.ready;
