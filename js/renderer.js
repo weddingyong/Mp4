@@ -222,9 +222,12 @@
           g.letterSpacing = '0px';
           if (conn) {
             // 연결어의 실제 글자 높이 중심을 이름 대문자 높이의 중심에 맞춘다
+            // connY: 0 = 이름 높이 중앙, 1 = 이름과 같은 바닥선, 1 초과 = 더 아래
             const nameMid = by - m.capH / 2;
             const connMid = (m.cm.actualBoundingBoxAscent - m.cm.actualBoundingBoxDescent) / 2;
-            this._glowText(g, conn, connX, nameMid + connMid, this._font(namePx * connRatio, o.scriptFont, 400), 'center');
+            const centerBase = nameMid + connMid;
+            const t = o.connY == null ? 0 : o.connY;
+            this._glowText(g, conn, connX, centerBase + (by - centerBase) * t, this._font(namePx * connRatio, o.scriptFont, 400), 'center');
           }
         } else if (ln.kind === 'date') {
           const dls = 2 * s + ls * datePx;
