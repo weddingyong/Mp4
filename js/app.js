@@ -4,7 +4,7 @@
   const { Scene, loadFonts, LOOP, BACKGROUNDS } = window.StarScene;
   const Enc = window.StarEncoder;
   const $ = (id) => document.getElementById(id);
-  const STORE_KEY = 'starWeddingScreen.v10';
+  const STORE_KEY = 'starWeddingScreen.v11';
 
   const COLORS = [
     { id: 'lavender', label: '라벤더 핑크', text: '#f3d5f5', glow: '#e3a6ea' },
@@ -41,7 +41,7 @@
     color: 'lavender', customColor: '#f3d5f5', showDate: true,
     starColor: 'natural', customStarColor: '#ffffff',
     scriptFont: 'Parisienne', nameFont: 'Bellefair', dateFont: '',
-    textScale: 1, letterSpacing: 0.08, textY: 0.37, glow: 0, background: 'plain', density: 1,
+    textScale: 1, topSize: 1, nameSize: 1, dateSize: 1, letterSpacing: 0.08, textY: 0.37, glow: 0, background: 'plain', density: 1,
     shooting: 2, intro: true, seed: 1,
     duration: '10', customDur: 10, quality: '8000000',
   };
@@ -166,7 +166,7 @@
 
   // ---------- 상태 <-> 폼 ----------
   const FIELDS = ['groom', 'bride', 'date', 'dateFormat', 'topText', 'connector', 'extraText', 'scriptFont', 'nameFont', 'dateFont',
-    'textScale', 'letterSpacing', 'textY', 'glow', 'background', 'density', 'shooting', 'duration', 'customDur', 'quality'];
+    'textScale', 'topSize', 'nameSize', 'dateSize', 'letterSpacing', 'textY', 'glow', 'background', 'density', 'shooting', 'duration', 'customDur', 'quality'];
   const CHECKS = ['autoCap', 'intro', 'showDate'];
 
   function writeForm() {
@@ -185,7 +185,8 @@
   function readForm() {
     for (const f of FIELDS) state[f] = $(f).value;
     for (const c of CHECKS) state[c] = $(c).checked;
-    state.textScale = Number(state.textScale);
+    state.textScale = Number(state.textScale) || 1;
+    for (const k of ['topSize', 'nameSize', 'dateSize']) state[k] = Number(state[k]) || 1;
     state.letterSpacing = Number(state.letterSpacing);
     state.textY = Number(state.textY);
     state.glow = Number(state.glow);
@@ -194,7 +195,7 @@
   }
 
   function updateOutputs() {
-    $('textScaleOut').textContent = `${Math.round(Number($('textScale').value) * 100)}%`;
+    for (const k of ['topSize', 'nameSize', 'dateSize']) $(k + 'Out').textContent = `${Math.round(Number($(k).value) * 100)}%`;
     $('textYOut').textContent = `${Math.round(Number($('textY').value) * 100)}%`;
     $('letterSpacingOut').textContent = `${Math.round(Number($('letterSpacing').value) * 100)}`;
     $('date3').classList.toggle('off', !$('showDate').checked);
@@ -289,6 +290,9 @@
       glowColor: color.glow,
       glow: state.glow,
       textScale: state.textScale,
+      topSize: state.topSize,
+      nameSize: state.nameSize,
+      dateSize: state.dateSize,
       letterSpacing: state.letterSpacing,
       textY: state.textY,
       background: state.background,

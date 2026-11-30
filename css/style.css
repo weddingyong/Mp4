@@ -176,3 +176,7 @@ a.dl { display: inline-block; text-align: center; text-decoration: none; border-
 
 .toggle { font-size: 13px; color: var(--muted); }
 .date3.off { opacity: 0.35; pointer-events: none; }
+
+label.sizerow { flex-direction: row; align-items: center; gap: 10px; }
+label.sizerow span { width: 34px; flex: none; color: #d6d5e6; }
+label.sizerow output { width: 44px; text-align: right; flex: none; margin: 0; }

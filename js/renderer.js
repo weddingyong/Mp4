@@ -152,13 +152,44 @@
       const s = o.textScale || 1;
       const cx = W / 2;
       const nameWeight = o.nameWeight || 500;
+      const ls = o.letterSpacing == null ? 0.08 : o.letterSpacing; // em 단위 자간
+      const conn = o.connector || '';
 
+      // 줄별 글자 크기(px): 윗줄 / 이름 / 날짜 각각 따로 조절
+      const topPx = 118 * s * (o.topScale || 1) * (o.topSize || 1);
+      let namePx = 100 * s * (o.nameSize || 1);
+      const datePx = 62 * s * (o.dateSize || 1);
+      const extraPx = 42 * s * (o.dateSize || 1);
+      // '&' 같은 기호는 글자보다 작아 보여서 크게
+      const connRatio = conn === '&' ? 0.9 : 0.58;
+
+      // 이름 줄 폭 측정 (이름 + 연결어 + 이름 묶음 전체를 가운데 정렬, 넘치면 축소)
+      const measure = () => {
+        g.letterSpacing = `${(ls * namePx).toFixed(1)}px`;
+        g.font = this._font(namePx, o.nameFont, nameWeight);
+        const gw = g.measureText(o.groom).width;
+        const bw = g.measureText(o.bride).width;
+        const capH = g.measureText('H').actualBoundingBoxAscent;
+        g.letterSpacing = '0px';
+        g.font = this._font(namePx * connRatio, o.scriptFont, 400);
+        const cm = conn ? g.measureText(conn) : null;
+        const cw = cm ? cm.width : 0;
+        const gap = conn ? namePx * 1.1 : namePx * 0.7;
+        return { gw, bw, cw, gap, capH, cm, total: gw + bw + cw + gap * 2 };
+      };
+      let m = measure();
+      const maxW = W * 0.92;
+      if (m.total > maxW) {
+        namePx *= maxW / m.total;
+        m = measure();
+      }
+
+      // 줄 간격은 앞뒤 줄 크기에 맞춰 자동 계산
       const lines = [];
       if (o.topText) lines.push({ kind: 'top', h: 0 });
-      const ts = o.topScale || 1;
-      lines.push({ kind: 'names', h: (o.topText ? 150 * (0.35 + 0.65 * ts) : 0) * s });
-      if (o.dateText) lines.push({ kind: 'date', h: 108 * s });
-      if (o.extraText) lines.push({ kind: 'extra', h: (o.dateText ? 80 : 90) * s });
+      lines.push({ kind: 'names', h: o.topText ? 0.35 * topPx + 0.92 * namePx : 0 });
+      if (o.dateText) lines.push({ kind: 'date', h: 0.62 * namePx + 0.75 * datePx });
+      if (o.extraText) lines.push({ kind: 'extra', h: o.dateText ? 0.7 * datePx + 0.85 * extraPx : 0.62 * namePx + 0.85 * extraPx });
 
       // 기준선 위치 계산 (블록 전체를 textY에 맞춰 세로 정렬)
       let y = 0;
@@ -167,63 +198,43 @@
         if (i > 0) y += ln.h;
         baselines.push(y);
       });
-      const blockTop = (o.topText ? -95 : -75) * s;
-      const blockBottom = y + 22 * s;
+      const blockTop = o.topText ? -0.8 * topPx : -0.75 * namePx;
+      const lastPx = o.extraText ? extraPx : o.dateText ? datePx : namePx;
+      const blockBottom = y + 0.25 * lastPx;
       const center = H * (o.textY == null ? 0.45 : o.textY);
       const offset = center - (blockTop + blockBottom) / 2;
 
       let minY = Infinity, maxY = -Infinity;
       lines.forEach((ln, i) => {
         const by = baselines[i] + offset;
-        minY = Math.min(minY, by - 110 * s);
-        maxY = Math.max(maxY, by + 30 * s);
+        const px = { top: topPx, names: namePx, date: datePx, extra: extraPx }[ln.kind];
+        minY = Math.min(minY, by - 1.1 * px);
+        maxY = Math.max(maxY, by + 0.35 * px);
         if (ln.kind === 'top') {
-          this._glowText(g, o.topText, cx, by, this._font(118 * s * (o.topScale || 1), o.scriptFont, 400), 'center');
+          this._glowText(g, o.topText, cx, by, this._font(topPx, o.scriptFont, 400), 'center');
         } else if (ln.kind === 'names') {
-          let nameSize = 100 * s;
-          const conn = o.connector || '';
-          // '&' 같은 기호는 글자보다 작아 보여서 크게
-          let connSize = (conn === '&' ? 78 : 58) * s;
-          const ls = o.letterSpacing == null ? 0.08 : o.letterSpacing; // em 단위 자간
-          const setLS = () => { g.letterSpacing = `${(ls * nameSize).toFixed(1)}px`; };
-          const measure = () => {
-            setLS();
-            g.font = this._font(nameSize, o.nameFont, nameWeight);
-            const gw = g.measureText(o.groom).width;
-            const bw = g.measureText(o.bride).width;
-            g.letterSpacing = '0px';
-            g.font = this._font(connSize, o.scriptFont, 400);
-            const cw = conn ? g.measureText(conn).width : 0;
-            const gap = conn ? nameSize * 1.1 : nameSize * 0.7;
-            // 이름 + and + 이름 묶음 전체를 가운데 정렬 (이름 길이가 달라도 균형 있게)
-            return { gw, bw, cw, gap, total: gw + bw + cw + gap * 2 };
-          };
-          let m = measure();
-          const maxW = W * 0.92;
-          if (m.total > maxW) {
-            const k = maxW / m.total;
-            nameSize *= k; connSize *= k;
-            m = measure();
-          }
-          const trail = ls * nameSize; // 마지막 글자 뒤에 붙는 자간 보정
+          const trail = ls * namePx; // 마지막 글자 뒤에 붙는 자간 보정
           const left = cx - (m.total - trail * 2) / 2;
           const connX = left + m.gw - trail + m.gap + m.cw / 2;
-          setLS();
-          this._glowText(g, o.groom, left, by, this._font(nameSize, o.nameFont, nameWeight), 'left');
-          this._glowText(g, o.bride, connX + m.cw / 2 + m.gap, by, this._font(nameSize, o.nameFont, nameWeight), 'left');
+          g.letterSpacing = `${(ls * namePx).toFixed(1)}px`;
+          this._glowText(g, o.groom, left, by, this._font(namePx, o.nameFont, nameWeight), 'left');
+          this._glowText(g, o.bride, connX + m.cw / 2 + m.gap, by, this._font(namePx, o.nameFont, nameWeight), 'left');
           g.letterSpacing = '0px';
           if (conn) {
-            this._glowText(g, conn, connX, by + nameSize * 0.2, this._font(connSize, o.scriptFont, 400), 'center');
+            // 연결어의 실제 글자 높이 중심을 이름 대문자 높이의 중심에 맞춘다
+            const nameMid = by - m.capH / 2;
+            const connMid = (m.cm.actualBoundingBoxAscent - m.cm.actualBoundingBoxDescent) / 2;
+            this._glowText(g, conn, connX, nameMid + connMid, this._font(namePx * connRatio, o.scriptFont, 400), 'center');
           }
         } else if (ln.kind === 'date') {
-          const dls = 2 * s + (o.letterSpacing == null ? 0.08 : o.letterSpacing) * 62 * s;
+          const dls = 2 * s + ls * datePx;
           g.letterSpacing = `${dls.toFixed(1)}px`;
-          this._glowText(g, o.dateText, cx + dls / 2, by, this._font(62 * s, o.dateFont || o.nameFont, o.dateWeight || nameWeight), 'center');
+          this._glowText(g, o.dateText, cx + dls / 2, by, this._font(datePx, o.dateFont || o.nameFont, o.dateWeight || nameWeight), 'center');
           g.letterSpacing = '0px';
         } else if (ln.kind === 'extra') {
-          g.letterSpacing = `${Math.round(5 * s)}px`;
+          g.letterSpacing = `${(extraPx * 0.12).toFixed(1)}px`;
           g.globalAlpha = 0.85;
-          this._glowText(g, o.extraText, cx, by, this._font(42 * s, o.dateFont || o.nameFont, o.dateWeight || nameWeight), 'center');
+          this._glowText(g, o.extraText, cx, by, this._font(extraPx, o.dateFont || o.nameFont, o.dateWeight || nameWeight), 'center');
           g.globalAlpha = 1;
           g.letterSpacing = '0px';
         }
