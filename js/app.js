@@ -4,7 +4,7 @@
   const { Scene, loadFonts, LOOP, BACKGROUNDS } = window.StarScene;
   const Enc = window.StarEncoder;
   const $ = (id) => document.getElementById(id);
-  const STORE_KEY = 'starWeddingScreen.v7';
+  const STORE_KEY = 'starWeddingScreen.v8';
 
   const COLORS = [
     { id: 'lavender', label: '라벤더 핑크', text: '#f3d5f5', glow: '#e3a6ea' },
@@ -31,8 +31,8 @@
     topText: 'The Wedding of', connector: 'and', extraText: '',
     color: 'lavender', customColor: '#f3d5f5',
     scriptFont: 'Parisienne', nameFont: 'Bellefair', dateFont: '',
-    textScale: 1, letterSpacing: 0.08, textY: 0.37, glow: 0, background: 'plain', density: 'mid',
-    milkyway: true, shooting: true, intro: true, seed: 1,
+    textScale: 1, letterSpacing: 0.08, textY: 0.37, glow: 0, background: 'plain', density: 1,
+    shooting: true, intro: true, seed: 1,
     duration: '10', customDur: 10, quality: '8000000',
   };
 
@@ -84,6 +84,31 @@
     });
   }
 
+  function fillDays() {
+    const y = Number($('dateY').value), m = Number($('dateM').value);
+    const last = new Date(y, m, 0).getDate();
+    const cur = Math.min(Number($('dateD').value) || 1, last);
+    $('dateD').innerHTML = Array.from({ length: last }, (_, i) => `<option value="${i + 1}">${i + 1}일</option>`).join('');
+    $('dateD').value = String(cur);
+  }
+  function buildDateSelects() {
+    const now = new Date().getFullYear();
+    $('dateY').innerHTML = Array.from({ length: 6 }, (_, i) => `<option value="${now - 1 + i}">${now - 1 + i}년</option>`).join('');
+    $('dateM').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}월</option>`).join('');
+  }
+  function syncDateSelects() {
+    const d = parseDate($('date').value) || new Date();
+    const y = String(d.getFullYear());
+    if (![...$('dateY').options].some((o) => o.value === y)) {
+      $('dateY').insertAdjacentHTML('afterbegin', `<option value="${y}">${y}년</option>`);
+    }
+    $('dateY').value = y;
+    $('dateM').value = String(d.getMonth() + 1);
+    $('dateD').value = String(d.getDate());
+    fillDays();
+    $('dateD').value = String(d.getDate());
+  }
+
   function refreshDateFormats() {
     const sel = $('dateFormat');
     const d = parseDate($('date').value) || new Date();
@@ -107,13 +132,14 @@
   // ---------- 상태 <-> 폼 ----------
   const FIELDS = ['groom', 'bride', 'date', 'dateFormat', 'topText', 'connector', 'extraText', 'scriptFont', 'nameFont', 'dateFont',
     'textScale', 'letterSpacing', 'textY', 'glow', 'background', 'density', 'duration', 'customDur', 'quality'];
-  const CHECKS = ['autoCap', 'milkyway', 'shooting', 'intro'];
+  const CHECKS = ['autoCap', 'shooting', 'intro'];
 
   function writeForm() {
     for (const f of FIELDS) $(f).value = state[f];
     if (!$('duration').value) $('duration').value = '10';
     for (const c of CHECKS) $(c).checked = !!state[c];
     $('customColor').value = state.customColor;
+    syncDateSelects();
     refreshDateFormats();
     $('dateFormat').value = state.dateFormat;
     syncSwatches();
@@ -127,13 +153,14 @@
     state.letterSpacing = Number(state.letterSpacing);
     state.textY = Number(state.textY);
     state.glow = Number(state.glow);
+    state.density = Number(state.density) || 1;
   }
 
   function updateOutputs() {
     $('textScaleOut').textContent = `${Math.round(Number($('textScale').value) * 100)}%`;
     $('textYOut').textContent = `${Math.round(Number($('textY').value) * 100)}%`;
     $('letterSpacingOut').textContent = `${Math.round(Number($('letterSpacing').value) * 100)}`;
-    document.querySelectorAll('#densitySeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === $('density').value)));
+    $('densityOut').textContent = `${Math.round(Number($('density').value) * 100)}%`;
     document.querySelectorAll('#qualitySeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === $('quality').value)));
     renderSizeTable();
     $('glowOut').textContent = `${Math.round(Number($('glow').value) * 100)}%`;
@@ -219,8 +246,7 @@
       letterSpacing: state.letterSpacing,
       textY: state.textY,
       background: state.background,
-      density: state.density,
-      milkyway: state.milkyway,
+      density: Number(state.density) || 1,
       shooting: state.shooting,
       seed: state.seed,
     };
@@ -468,7 +494,6 @@
       el.addEventListener('input', onChange);
       el.addEventListener('change', onChange);
     }
-    $('date').addEventListener('change', refreshDateFormats);
     $('btnReplay').addEventListener('click', () => { previewStart = performance.now(); });
     $('btnFullscreen').addEventListener('click', () => {
       previewStart = performance.now();
@@ -486,10 +511,15 @@
       if (busy) return;
       $('quality').value = b.dataset.v; onChange();
     }));
-    document.querySelectorAll('#densitySeg button').forEach((b) => b.addEventListener('click', () => {
-      if (busy) return;
-      $('density').value = b.dataset.v; onChange();
-    }));
+    // 년/월/일 선택 → 숨은 date 값
+    for (const id of ['dateY', 'dateM', 'dateD']) {
+      $(id).addEventListener('change', () => {
+        fillDays();
+        $('date').value = `${$('dateY').value}-${pad($('dateM').value)}-${pad($('dateD').value)}`;
+        refreshDateFormats();
+        onChange();
+      });
+    }
     $('btnSample').addEventListener('click', makeSample);
     $('btnExport').addEventListener('click', makeFull);
     $('btnSampleCancel').addEventListener('click', () => { cancelFlag = true; });
@@ -501,6 +531,7 @@
   async function init() {
     if (!Enc.isSupported()) $('unsupported').hidden = false;
     buildStaticOptions();
+    buildDateSelects();
     load();
     writeForm();
     bind();

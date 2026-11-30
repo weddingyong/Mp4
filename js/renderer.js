@@ -70,7 +70,7 @@
      * @param {object} o 설정값
      *  groom, bride, topText, connector, dateText, extraText,
      *  scriptFont, nameFont, nameWeight, textColor, glowColor, glow (0~2),
-     *  textScale, letterSpacing, textY (0~1), background, density, milkyway(bool), shooting(bool), seed
+     *  textScale, letterSpacing, textY (0~1), background, density(배율), shooting(bool), seed
      */
     constructor(o) {
       this.o = o;
@@ -248,13 +248,6 @@
     _buildStars() {
       const o = this.o;
       const rnd = mulberry32((o.seed || 1) * 104729 + 7);
-      // 가우시안 난수 (은하수 띠 폭 분포용)
-      const gauss = () => {
-        let u = 0, v = 0;
-        while (u === 0) u = rnd();
-        while (v === 0) v = rnd();
-        return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v);
-      };
       // 실제 별빛 색: 대부분 흰색, 일부 푸른빛/따뜻한빛
       const tints = ['#ffffff', '#ffffff', '#ffffff', '#eef3ff', '#dfe8ff', '#fff4e6', '#f6ecff'];
       this.glowSprites = {};
@@ -265,7 +258,9 @@
       const harmonic = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1)); // LOOP 동안 반짝이는 횟수(정수)
       const free = (x, y, pad) => !(this._inText(x, y, 0) && this._onGlyph(x, y, pad));
 
-      const n = DENSITY[o.density] || DENSITY.mid;
+      // 별 양: 숫자(0.3~2 배율) 또는 예전 값(low/mid/high)
+      const dens = typeof o.density === 'number' ? o.density : ({ low: 0.6, mid: 1, high: 1.6 }[o.density] || 1);
+      const n = Math.round(DENSITY.mid * dens);
       this.dust = [];
       const add = (x, y, kind) => {
         if (x < 0 || y < 0 || x > W || y > H) return;
@@ -282,55 +277,6 @@
       for (let i = 0; i < n; i++) add(rnd() * W, rnd() * H, 'faint');
       for (let i = 0; i < n * 0.28; i++) add(rnd() * W, rnd() * H, 'mid');
       for (let i = 0; i < n * 0.045; i++) add(rnd() * W, rnd() * H, 'bright');
-
-      // 은하수: 글자 아래쪽을 비스듬히 지나가는 띠
-      if (o.milkyway !== false) {
-        const x0 = -W * 0.05, y0 = H * 1.05, x1 = W * 1.05, y1 = H * 0.6;
-        const len = Math.hypot(x1 - x0, y1 - y0);
-        const ux = (x1 - x0) / len, uy = (y1 - y0) / len; // 띠 방향
-        const nx = -uy, ny = ux;                          // 띠 수직 방향
-        const bandW = H * 0.11;
-        const at = (t, off) => [x0 + ux * len * t + nx * off, y0 + uy * len * t + ny * off];
-        const bg = this.bgCanvas.getContext('2d');
-        bg.globalCompositeOperation = 'lighter';
-        // 은은한 빛 구름
-        const cloudCols = ['#8f86c9', '#6f7fc4', '#a98bc4', '#c8c2e8'];
-        for (let i = 0; i < 70; i++) {
-          const [x, y] = at(rnd(), gauss() * bandW * 0.6);
-          const r = bandW * (0.6 + rnd() * 1.4);
-          const hz = bg.createRadialGradient(x, y, 0, x, y, r);
-          hz.addColorStop(0, rgba(cloudCols[i % cloudCols.length], 0.035 + rnd() * 0.03));
-          hz.addColorStop(1, rgba(cloudCols[i % cloudCols.length], 0));
-          bg.fillStyle = hz;
-          bg.fillRect(x - r, y - r, r * 2, r * 2);
-        }
-        // 띠 속의 아주 작은 별 가루 (고정)
-        for (let i = 0; i < n * 4.5; i++) {
-          const [x, y] = at(rnd(), gauss() * bandW * 0.7);
-          if (!free(x, y, 6)) continue;
-          bg.globalAlpha = 0.16 + rnd() * 0.34;
-          bg.fillStyle = tints[Math.floor(rnd() * tints.length)];
-          const r = 0.85 + rnd() * 0.8;
-          bg.beginPath(); bg.arc(x, y, r, 0, TAU); bg.fill();
-        }
-        bg.globalAlpha = 1;
-        // 어두운 먼지 띠 (은하수 특유의 갈라진 느낌)
-        bg.globalCompositeOperation = 'source-over';
-        for (let i = 0; i < 26; i++) {
-          const [x, y] = at(0.1 + rnd() * 0.85, gauss() * bandW * 0.18);
-          const r = bandW * (0.25 + rnd() * 0.45);
-          const dk = bg.createRadialGradient(x, y, 0, x, y, r);
-          dk.addColorStop(0, 'rgba(0,0,0,0.18)');
-          dk.addColorStop(1, 'rgba(0,0,0,0)');
-          bg.fillStyle = dk;
-          bg.fillRect(x - r, y - r, r * 2, r * 2);
-        }
-        // 띠를 따라 반짝이는 별 추가
-        for (let i = 0; i < n * 0.6; i++) {
-          const [x, y] = at(rnd(), gauss() * bandW * 0.6);
-          add(x, y, rnd() < 0.85 ? 'faint' : 'mid');
-        }
-      }
 
       // 별똥별: 가늘고 짧고 흐리게, 글자 영역은 피해서
       this.shooting = [];
